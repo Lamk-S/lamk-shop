@@ -29,7 +29,7 @@ class ProductoVarianteController extends Controller implements HasMiddleware
     {
         $query = ProductoVariante::with(['producto.marca', 'talla'])
             ->withTrashed()
-            ->latest('id');
+            ->orderBy('producto_id', 'desc');
 
         $query->when($request->filled('q'), function ($q) use ($request) {
             $search = trim((string) $request->input('q'));
