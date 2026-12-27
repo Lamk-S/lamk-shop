@@ -26,7 +26,7 @@ class VentaController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:registrar_ventas|anular_ventas', only: ['index', 'show']),
+            new Middleware('permission:registrar_ventas|anular_ventas', only: ['index', 'show', 'ticket']),
             new Middleware('permission:registrar_ventas', only: ['create', 'store']),
             new Middleware('permission:anular_ventas', only: ['destroy']),
         ];

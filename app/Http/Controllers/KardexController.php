@@ -14,7 +14,7 @@ class KardexController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:ver_kardex', only: ['index', 'show']),
+            new Middleware('permission:ver_kardex', only: ['index', 'show', 'ticket']),
         ];
     }
 
