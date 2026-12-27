@@ -5,9 +5,10 @@ namespace App\Services;
 use App\Enums\EstadoDocumentoCompra;
 use App\Enums\EstadoPago;
 use App\Enums\MetodoPago;
-use App\Enums\TipoCuenta;
+use App\Enums\TipoMovimiento;
 use App\Models\Compra;
 use App\Models\CuentaPorPagar;
+use App\Models\MovimientoTesoreria;
 use App\Models\PagoCompra;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -49,14 +50,18 @@ class CuentasPorPagarService
             ->values();
 
         if ($pagos->isEmpty()) {
-            if (strtoupper((string) $compra->metodo_pago) === MetodoPago::CREDITO->value) {
+            $metodoCompra = $compra->metodo_pago instanceof MetodoPago
+                ? $compra->metodo_pago
+                : MetodoPago::from(strtoupper((string) $compra->metodo_pago));
+
+            if ($metodoCompra === MetodoPago::CREDITO) {
                 $pagos = collect();
-            } elseif (strtoupper((string) $compra->metodo_pago) === MetodoPago::MIXTO->value) {
+            } elseif ($metodoCompra === MetodoPago::MIXTO) {
                 throw new RuntimeException('Para una compra mixta debes enviar el detalle de pagos.');
             } else {
                 $pagos = collect([
                     [
-                        'metodo_pago' => strtoupper((string) $compra->metodo_pago),
+                        'metodo_pago' => $metodoCompra->value,
                         'monto' => (float) $compra->total,
                         'referencia_operacion' => null,
                         'observacion' => 'Pago registrado junto con la compra.',
@@ -145,6 +150,17 @@ class CuentasPorPagarService
 
         $cuenta = $compra->cuentaPorPagar;
 
+        // Devuelve a cada cuenta de tesorería lo que la compra sacó de ella.
+        MovimientoTesoreria::query()
+            ->where('compra_id', $compra->id)
+            ->where('tipo', TipoMovimiento::EGRESO)
+            ->get()
+            ->each(fn (MovimientoTesoreria $movimiento) => $this->tesoreriaService->revertirMovimiento(
+                $movimiento,
+                'Anulación de pago de compra #' . $compra->id,
+                $user?->id
+            ));
+
         if ($cuenta) {
             $cuenta = CuentaPorPagar::query()
                 ->with('pagos')
@@ -152,31 +168,7 @@ class CuentasPorPagarService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            foreach ($cuenta->pagos as $pago) {
-                if (! $pago->estado) {
-                    continue;
-                }
-
-                $medio = strtoupper($pago->metodo_pago) === MetodoPago::EFECTIVO->value 
-                    ? TipoCuenta::EFECTIVO->value 
-                    : TipoCuenta::BANCO->value;
-
-                $this->tesoreriaService->registrarAnulacion(
-                    $medio,
-                    (float) $pago->monto,
-                    'ANULACION',
-                    'Anulación de pago de compra #' . $compra->id,
-                    $user?->id,
-                    null,
-                    null,
-                    $compra->id,
-                    $pago->referencia_operacion
-                );
-
-                $pago->update([
-                    'estado' => 0,
-                ]);
-            }
+            $cuenta->pagos()->where('estado', 1)->update(['estado' => 0]);
 
             $cuenta->update([
                 'estado' => EstadoPago::ANULADA,

@@ -207,35 +207,23 @@ class TesoreriaService
         ]);
     }
 
-    public function registrarAnulacion(
-        string $medio,
-        float $monto,
-        string $origen,
-        string $descripcion,
-        ?int $userId = null,
-        ?int $sesionCajaId = null,
-        ?int $ventaId = null,
-        ?int $compraId = null,
-        ?string $numeroOperacion = null
-    ): MovimientoTesoreria {
-        $origenInfo = strtoupper($medio) === TipoCuenta::EFECTIVO->value
-            ? ['codigo' => 'TES-EFECTIVO', 'nombre' => 'Caja General', 'tipo' => TipoCuenta::EFECTIVO->value]
-            : ['codigo' => 'TES-BANCO', 'nombre' => 'Banco Principal', 'tipo' => TipoCuenta::BANCO->value];
-
-        $tesoreria = $this->obtenerBloqueadaPorCodigo($origenInfo['codigo'], $origenInfo['nombre'], $origenInfo['tipo']);
-
+    /**
+     * Deshace un movimiento ya registrado: misma cuenta y mismo monto, en sentido contrario.
+     */
+    public function revertirMovimiento(MovimientoTesoreria $movimiento, string $descripcion, ?int $userId = null): MovimientoTesoreria
+    {
         return $this->registrarMovimiento([
-            'tesoreria_id' => $tesoreria->id,
+            'tesoreria_id' => $movimiento->tesoreria_id,
             'user_id' => $userId,
-            'sesion_caja_id' => $sesionCajaId,
-            'venta_id' => $ventaId,
-            'compra_id' => $compraId,
-            'tipo' => TipoMovimiento::EGRESO,
-            'medio' => $origenInfo['tipo'],
+            'sesion_caja_id' => $movimiento->sesion_caja_id,
+            'venta_id' => $movimiento->venta_id,
+            'compra_id' => $movimiento->compra_id,
+            'tipo' => $movimiento->tipo === TipoMovimiento::INGRESO ? TipoMovimiento::EGRESO : TipoMovimiento::INGRESO,
+            'medio' => $movimiento->medio,
             'origen' => OrigenMovimientoTesoreria::ANULACION,
             'descripcion' => $descripcion,
-            'monto' => $monto,
-            'numero_operacion' => $numeroOperacion,
+            'monto' => (float) $movimiento->monto,
+            'numero_operacion' => $movimiento->numero_operacion,
         ]);
     }
 }
