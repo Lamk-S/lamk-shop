@@ -1,118 +1,388 @@
-# LamkShop - Sistema de Punto de Venta Corporativo para Retail Deportivo
+# LamkShop
 
-![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?style=flat-square&logo=laravel)
-![PHP](https://img.shields.io/badge/PHP-8.2+-777BB4?style=flat-square&logo=php)
-![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql)
-![Bootstrap](https://img.shields.io/badge/Bootstrap-5-7952B3?style=flat-square&logo=bootstrap)
+Punto de venta e inventario para una tienda de ropa, calzado y accesorios deportivos.
+Gestiona ventas, stock por talla, turnos de caja, compras y tesorería en una aplicación web Laravel.
 
-Sistema POS corporativo desarrollado para **Lamk Sports**, orientado a la gestión de alto volumen de tiendas de ropa, calzado y accesorios deportivos. Diseñado bajo principios de transaccionalidad ACID, inventario perpetuo y trazabilidad financiera completa.
+![PHP](https://img.shields.io/badge/PHP-%5E8.2-777BB4?logo=php&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
+![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?logo=bootstrap&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)
+![MySQL](https://img.shields.io/badge/BD-MySQL-4479A1?logo=mysql&logoColor=white)
+[![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-green)](LICENSE)
 
-### Resumen
+> **Estado: en desarrollo.** Hay flujos que fallan y brechas de seguridad conocidas (ver [Problema, alcance y limitaciones](#problema-alcance-y-limitaciones)). No lo exponga a internet ni lo use con datos o dinero reales.
 
-LamkShop resuelve la operación diaria de un retail deportivo: venta rápida en caja, control de stock por variantes y tallas, cuadre de caja por turnos y centralización de la liquidez en tesorería. El sistema está optimizado para terminales de punto de venta con escáner de código de barras y operación concurrente.
+## Captura principal del POS
 
-### Problema que resuelve
+_Captura pendiente: se añadirá cuando esté implementado el rediseño de la interfaz (I-19)._
 
-- Sobreventa por concurrencia en caja
-- Pérdida de trazabilidad entre venta, stock y caja
-- Falta de control de efectivo por turno de cajero
-- Catálogos sin gestión de variantes (talla, color, SKU)
+<!-- ![Pantalla de venta de LamkShop con el buscador de productos, el carrito y el resumen de totales](docs/images/pos-venta.png) -->
 
-### Características Principales
+## Problema, alcance y limitaciones
 
-**1. Punto de Venta (POS) de Alto Rendimiento**
-- Lector de código de barras / QR integrado vía WebSocket (Laravel Reverb + Echo)
-- Búsqueda asíncrona con debouncing y carrito reactivo
-- Pagos mixtos: Efectivo, Tarjeta, Yape, Plin, Transferencia Bancaria
-- Cálculo algorítmico de vuelto y creación de cliente en tiempo real
-- Emisión de comprobantes: Ticket, Boleta y Factura
+### Problema
 
-**2. Gestión de Inventario Perpetuo**
-- Modelo de variantes: Producto base + Variante (SKU único por talla/calibre)
-- Guía de tallas diferenciada: calzado, ropa y accesorios
-- Kardex inmutable (solo inserción): todo movimiento genera entrada/salida con saldo resultante y costo unitario congelado
-- Prevención de sobreventa con bloqueo pesimista a nivel de fila (`SELECT ... FOR UPDATE`)
-- Alertas de stock crítico y reporte de inventario
+Una tienda deportiva vende el mismo producto en varias tallas y necesita saber qué stock queda, cuánto dinero debe haber en cada caja y de dónde salió cada movimiento. LamkShop reúne esas tareas en un solo sistema.
 
-**3. Tesorería y Control de Caja**
-- Gestión de terminales físicas (Cajas)
-- Sesiones de caja por usuario: apertura con saldo inicial, cierre con saldo esperado vs. declarado
-- Libro Mayor Financiero (`movimientos_tesoreria`): registra origen (VENTA, COMPRA, CAJA), tipo (INGRESO/EGRESO), saldo anterior y posterior con precisión decimal (12,2)
-- Consolidación de capital en Caja Fuerte y Cuentas Bancarias
+### Alcance
 
-**4. Dashboard y KPIs Operativos**
-- Ingresos del día, terminales activas, alertas de stock, gastos
-- Fluctuación comercial últimos 7 días (ventas vs. compras)
-- Distribución por método de pago
-- Artículos con stock crítico
+- **Incluye:** punto de venta, catálogo con variantes por talla, kardex, apertura y cierre de caja, compras, cuentas por pagar, tesorería, clientes, proveedores, usuarios y roles.
+- **No incluye:** facturación electrónica ante SUNAT, devoluciones ni cambios de talla, varios almacenes o sucursales, pasarela de pagos, exportación de reportes ni operación sin conexión.
+- Los comprobantes (ticket, boleta y factura) son **internos y sin validez tributaria**, aunque algunas etiquetas de la interfaz digan «electrónica».
 
-### Arquitectura Técnica
+### Limitaciones conocidas
 
-- **Patrón:** MVC sobre Laravel 12
-- **Transaccionalidad:** Todas las operaciones críticas (Venta, Compra, Cierre de Caja) envueltas en `DB::transaction()` con atomicidad garantizada
-- **Concurrencia:** Bloqueo pesimista para evitar condiciones de carrera en stock
-- **Tiempo Real:** Laravel Reverb para eventos de escáner y actualización de stock
-- **Auditoría:** Soft Deletes, registro de usuario, timestamp e IP en cada movimiento crítico
+Proceden de una revisión estática del código. La columna «Issue» remite al [roadmap](#roadmap).
 
-### Stack Tecnológico
+| Área | Situación actual | Issue |
+|---|---|---|
+| Anulaciones | Anular una venta, o una compra con pagos, termina en error | I-02 |
+| Cuentas por pagar | No se puede pagar desde la interfaz; la compra a crédito sin pago inicial falla | I-08 |
+| Empresa e IGV | La configuración no se puede guardar; la pantalla de venta calcula con IGV fijo de 18 % | I-09 |
+| Tesorería | Las cuentas inician en 0 y no hay depósitos: una compra con pago inmediato falla hasta que ingrese dinero | I-10 |
+| Montos | El servidor acepta el precio y el descuento que envía el navegador; las compras no limitan el pago y admiten USD sin tipo de cambio | I-03 |
+| Comprobantes | Una factura se acepta en el servidor sin que el cliente tenga RUC | I-03 |
+| Permisos | Restaurar y eliminar definitivamente no exigen permiso; hay comprobantes visibles sin permiso; se puede cerrar la caja de otro usuario | I-01 |
+| Seguridad web | La API del escáner es pública, hay XSS almacenado y la consulta de DNI/RUC no verifica TLS | I-04 |
+| Acceso | No hay límite de intentos de inicio de sesión | I-05 |
+| Inventario | El stock se puede sobrescribir desde los formularios sin registro en kardex | I-06 |
+| Caja y pagos | El saldo inicial es libre; el pago a proveedor no es transaccional | I-07 |
+| Consultas y vistas | Un arqueo exacto aparece como faltante; la búsqueda del kardex falla; el listado de ventas muestra siempre «Efectivo» | I-11 |
+| Catálogo | Eliminar un producto probablemente afecte las pantallas de venta y compra (inferido) | I-11 |
+| Auditoría y privacidad | Solo se auditan ventas y compras; las altas rápidas escriben datos personales en los logs | I-13 |
+| Flujo de venta | El bloqueo de doble envío solo existe en el navegador | I-14 |
 
-- **Backend:** Laravel 12, PHP 8.2+
-- **Frontend:** Blade, Bootstrap 5, CSS3 custom, JavaScript vanilla / jQuery
-- **Base de Datos:** MySQL 8.0 / MariaDB 10.3+
-- **Tiempo Real:** Laravel Reverb, Laravel Echo
-- **Librerías:** SweetAlert2, Bootstrap Select, Vite
-- **Testing:** PHPUnit
+## Funcionalidades
 
-### Modelo de Datos - Núcleo Transaccional
+El estado indica lo que se desprende del código, no de pruebas de ejecución. Las capturas se añadirán tras el rediseño.
 
-| Tabla | Rol |
-| :--- | :--- |
-| `kardex` | Libro mayor logístico. Inmutable. Campos clave: `producto_variante_id`, `tipo_transaccion`, `entrada`, `salida`, `saldo`, `costeo_unitario`, `user_id` |
-| `ventas` | Cabecera comercial. Separa evento comercial de obligación financiera. `cliente_id`, `comprobante_id`, `sesion_caja_id`, `total`, `estado_documento` |
-| `producto_venta` | Detalle enriquecido. Congela `precio_venta` al momento de la transacción para no alterar histórico contable |
-| `sesiones_caja` | Control operativo de turnos. Garantiza accountability. `saldo_inicial`, `saldo_final_esperado`, `saldo_final_declarado`, `estado_sesion` |
-| `movimientos_tesoreria` | Libro diario financiero. Núcleo de liquidez. `tesoreria_id`, `origen`, `tipo`, `monto`, `saldo_anterior`, `saldo_posterior` |
+### Punto de venta — parcial
 
-### Módulos del Sistema
+- Búsqueda y lectura por código de variante o de producto.
+- Pagos en efectivo, tarjeta, transferencia, Yape o Plin, combinables. Se registran como método de pago; no hay integración con esos servicios.
+- Vuelto cuando hay un único pago en efectivo.
+- Validación de stock en el servidor para evitar sobreventa.
+- Alta rápida de clientes y consulta opcional de DNI/RUC mediante ApiPeru.
+- Ticket imprimible de 80 mm con correlativo por serie.
+- Escáner remoto: `POST /api/scanner/push` envía el código a las pantallas de venta abiertas mediante Reverb.
 
-- **Gestión Principal:** Panel de control
-- **Comerciales:** Punto de Venta, Historial de Ventas, Pagos
-- **Abastecimiento:** Compras y Proveedores
-- **Finanzas:** Terminales/Cajas, Apertura/Cierre, Movimientos de Caja, Bóveda/Tesorería
-- **Inventario Deportivo:** Kardex, Catálogo de Ropa, Calzado y Variantes, Categorías, Marcas, Guía de Tallas
-- **Contactos:** Clientes, Proveedores
-- **Administración:** Empresa, Usuarios, Roles y Permisos, Auditoría
+<!-- <img src="docs/images/venta-ticket.png" alt="Ticket de venta de 80 mm con detalle, totales y pagos" width="320"> -->
 
-### Seguridad, Roles y Auditoría
+### Caja — parcial
 
-- **RBAC:** Administrador (acceso total), Cajero (POS, apertura/cierre), Vendedor (solo ventas)
-- **Reglas de negocio:** Un usuario solo puede tener una sesión de caja activa
-- **Auditoría:** Registro inmutable de creación, edición y anulación con responsable y fecha exacta
-- **Integridad:** Restricciones `ON DELETE RESTRICT` en tablas críticas para preservar historial
+- Una sesión abierta por caja y por usuario.
+- Movimientos manuales, saldo esperado, arqueo al cierre y traslado del excedente sobre el fondo fijo a tesorería.
 
-### Requisitos Previos
+<!-- <img src="docs/images/caja-sesion.png" alt="Detalle de una sesión de caja abierta con sus movimientos y saldo esperado" width="420"> -->
 
-- PHP >= 8.2
-- Composer >= 2.0
-- MySQL >= 8.0 o MariaDB >= 10.3
-- Node.js >= 18 y NPM
-- Extensiones PHP: BCMath, Ctype, Fileinfo, JSON, Mbstring, OpenSSL, PDO, Tokenizer, XML
+### Catálogo e inventario — parcial
 
-### Instalación
+- Productos con marca, categorías, imagen y variantes por talla; categorías, marcas y tallas.
+- Kardex de ventas y compras.
+- Costo promedio ponderado al registrar compras.
+
+<!-- <img src="docs/images/inventario-variantes.png" alt="Listado de variantes con SKU, talla y stock" width="420"> -->
+
+<!-- <img src="docs/images/kardex.png" alt="Kardex con entradas, salidas y saldo por variante" width="420"> -->
+
+### Compras, proveedores y tesorería — parcial
+
+- Registro de compras con ingreso de stock, pagos y egreso de tesorería.
+- Cuentas de efectivo y banco con historial de movimientos.
+- Cuentas por pagar: se generan al comprar, pero **no se pueden saldar desde la interfaz**.
+
+<!-- <img src="docs/images/compras-listado.png" alt="Listado de compras registradas con proveedor, total y estado de pago" width="420"> -->
+
+### Administración — parcial
+
+- Usuarios, 4 roles y 23 permisos (spatie/laravel-permission).
+- Auditoría de creación de ventas y compras.
+- Panel con indicadores; el umbral de stock bajo está fijado en 10.
+- Atajos F2 (nueva venta), F3 (kardex) y F4 (sesiones de caja), inactivos mientras el cursor está en un campo de texto.
+
+<!-- <img src="docs/images/panel.png" alt="Panel principal con indicadores de ventas y stock" width="420"> -->
+
+<!-- <img src="docs/images/roles-permisos.png" alt="Edición de un rol con su lista de permisos" width="420"> -->
+
+| Rol | Acceso principal |
+|---|---|
+| `administrador` | Todos los permisos |
+| `vendedor` | Ventas, clientes, caja y consulta de productos |
+| `cajero` | Lo del vendedor y anulación de ventas |
+| `encargado_almacen` | Catálogo, proveedores, compras y kardex |
+
+## Decisiones técnicas y compromisos
+
+| Decisión | Beneficio | Compromiso |
+|---|---|---|
+| Monolito Laravel con vistas Blade | Una sola aplicación que instalar y depurar | La lógica de interfaz creció en scripts dentro de las vistas |
+| Reglas de negocio en servicios | Venta, compra y caja quedan localizadas | Parte de la lógica sigue en controladores |
+| Transacciones con `lockForUpdate` | Protege stock y correlativos entre cajas | No hay pruebas concurrentes ni reintento ante interbloqueos |
+| Importes en `decimal(12,2)` | Almacenamiento exacto | Varios cálculos en PHP y JavaScript usan punto flotante |
+| Copia de datos en los detalles | El historial no cambia al editar el catálogo | Duplica información |
+| Reverb para el escáner remoto | Envía lecturas a la caja sin recargar | Requiere un proceso adicional; el canal es público |
+| Librerías de interfaz por CDN | Menos configuración de compilación | Depende de internet y de terceros |
+
+### Separación de responsabilidades y SOLID
+
+| Principio | Aplicación verificable | Evidencia | Límite o compromiso |
+|---|---|---|---|
+| Separación de responsabilidades | Rutas, Form Requests, servicios, modelos y vistas | `app/Services`, `app/Http/Requests` | Controladores de producto y movimientos concentran reglas |
+| Responsabilidad única | Un servicio por dominio | 8 clases en `app/Services` | Algunos controladores validan, calculan y persisten |
+| Abierto/cerrado | Enums para estados y métodos de pago | `app/Enums` | Un método nuevo obliga a editar condicionales |
+| Sustitución de Liskov | No hay jerarquías propias | `app/` | No aplica hoy |
+| Segregación de interfaces | No hay interfaces propias | `app/` | No se añaden sin un segundo implementador |
+| Inversión de dependencias | Servicios inyectados por constructor | `VentaController`, `CompraController` | Se depende de clases concretas; ApiPeru se llama desde su controlador |
+
+## Arquitectura, flujo de venta y modelo de datos
+
+### Arquitectura
+
+```mermaid
+flowchart LR
+    NAV["Navegador<br/>Blade, jQuery, Bootstrap"] --> RUT["Rutas web<br/>auth y permisos"]
+    RUT --> CTR["Controladores y<br/>Form Requests"]
+    CTR --> SRV["Servicios"]
+    SRV --> ORM["Modelos Eloquent"]
+    CTR --> ORM
+    ORM --> DB[("MySQL")]
+    CTR --> EXT["ApiPeru<br/>consulta DNI/RUC"]
+    SCN["Lector externo"] --> API["POST /api/scanner/push"]
+    API --> EVT["Evento BarcodeScanned"]
+    EVT --> REV["Reverb"]
+    REV --> NAV
+```
+
+### Flujo de venta
+
+```mermaid
+sequenceDiagram
+    actor C as Cajero
+    participant P as Pantalla de venta
+    participant V as VentaController
+    participant S as VentaService
+    participant D as Base de datos
+    C->>P: Agrega productos y pagos
+    P->>V: POST de la venta
+    V->>S: Datos validados por StoreVentaRequest
+    S->>D: Inicia transacción
+    S->>D: Bloquea sesión de caja, cliente y comprobante
+    S->>D: Bloquea variantes y valida stock
+    S->>S: Calcula totales y valida pagos
+    S->>D: Guarda venta, detalle y kardex, descuenta stock
+    S->>D: Guarda pagos y movimientos de caja o tesorería
+    S->>D: Actualiza saldo esperado y auditoría
+    S->>D: Confirma transacción
+    S-->>V: Venta registrada
+    V-->>P: Respuesta al cajero
+```
+
+Los precios de venta **incluyen IGV**; los costos de compra **no lo incluyen** y el impuesto se suma.
+
+### Modelo de datos resumido
+
+```mermaid
+erDiagram
+    documentos ||--o{ personas : identifica
+    personas ||--o| clientes : es
+    personas ||--o| proveedores : es
+    marcas |o--o{ productos : agrupa
+    productos }o--o{ categorias : clasifica
+    productos ||--o{ producto_variantes : tiene
+    tallas ||--o{ producto_variantes : define
+    cajas ||--o{ sesiones_caja : abre
+    sesiones_caja ||--o{ movimientos_caja : registra
+    sesiones_caja ||--o{ ventas : contiene
+    clientes |o--o{ ventas : realiza
+    ventas ||--o{ producto_venta : detalla
+    ventas ||--o{ pagos_venta : cobra
+    producto_variantes ||--o{ producto_venta : vendida
+    proveedores |o--o{ compras : suministra
+    compras ||--o{ compra_producto : detalla
+    producto_variantes ||--o{ compra_producto : comprada
+    compras ||--o| cuentas_por_pagar : genera
+    compras ||--o{ pagos_compra : paga
+    producto_variantes ||--o{ kardex : traza
+    tesorerias ||--o{ movimientos_tesoreria : registra
+```
+
+También existen `users`, las tablas de roles y permisos, `comprobantes`, `empresa_configuracion` y `auditoria_operaciones`.
+
+### Seguridad, privacidad, usuario y compatibilidad
+
+| Principio | Aplicación verificable | Evidencia | Límite o compromiso |
+|---|---|---|---|
+| Seguridad desde el inicio | CSRF, contraseñas con hash, regeneración de sesión y permisos | `LoginController`, `routes/web.php` | Permisos incompletos, sin límite de intentos y API abierta |
+| Integridad de datos | Claves foráneas, restricciones únicas y bloqueos | `database/migrations`, `app/Services` | El stock editable rompe la trazabilidad |
+| Privacidad | Escape de salida por defecto en Blade | `resources/views` | XSS en scripts, datos personales en logs y nombres enviados a ui-avatars |
+| Enfoque en el usuario | Escáner, pagos combinados, atajos e interfaz en español | `resources/views/venta`, `resources/js` | Accesibilidad y uso en tableta sin verificar |
+| Compatibilidad | PHP ^8.2, Laravel 12 y Vite 7 | `composer.json`, `package.json` | Versiones de MySQL y navegadores sin declarar |
+
+## Stack tecnológico
+
+| Capa | Tecnología | Versión declarada |
+|---|---|---|
+| Lenguaje | PHP | ^8.2 |
+| Framework | Laravel | ^12.0 |
+| Tiempo real | Laravel Reverb, Laravel Echo, pusher-js | ^1.0, ^2.3.7, ^8.5.0 |
+| Autorización | spatie/laravel-permission | ^6.25 |
+| Base de datos | MySQL (SQLite en memoria para pruebas) | No declarada |
+| Interfaz | Blade, Bootstrap, jQuery | Bootstrap 5.3.1 (portada 5.3.2), jQuery 3.7.1 |
+| Componentes | bootstrap-select, SweetAlert2, Chart.js, Font Awesome, Bootstrap Icons | Cargados por CDN |
+| Compilación | Vite, laravel-vite-plugin | ^7.0.7, ^2.0.0 |
+| Pruebas | PHPUnit | ^11.5.50 |
+
+## Instalación y credenciales demo locales
+
+Pasos derivados del código; aún no se han verificado en una instalación limpia.
+
+### Requisitos
+
+- PHP 8.2 o superior, con las extensiones que exige Laravel 12, `pdo_mysql` y, para las pruebas, `pdo_sqlite`.
+- Composer.
+- Node.js 20.19+ o 22.12+ (requisito de Vite 7) y npm.
+- Un servidor MySQL.
+
+### 1. Dependencias y configuración
 
 ```bash
-git clone https://github.com/Lamk-S/lamk-shop.git
-cd lamk-shop
-
+git clone PENDIENTE_URL_REPOSITORIO lamkshop
+cd lamkshop
 composer install
 cp .env.example .env
+```
+
+Antes de ejecutar otros comandos, edite `.env`: elimine la frase suelta de la última línea y las claves de difusión duplicadas (`BROADCAST_CONNECTION` repetida y `BROADCAST_DRIVER`), y complete:
+
+```env
+APP_NAME=LamkShop
+APP_URL=http://localhost:8000
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=lamk_shop
+DB_USERNAME=su_usuario
+DB_PASSWORD=su_clave
+
+# No hay migración para la tabla de trabajos en cola
+QUEUE_CONNECTION=sync
+
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=defina_un_identificador
+REVERB_APP_KEY=defina_una_clave
+REVERB_APP_SECRET=defina_un_secreto
+REVERB_HOST=localhost
+REVERB_PORT=8080
+REVERB_SCHEME=http
+
+VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"
+VITE_REVERB_HOST="${REVERB_HOST}"
+VITE_REVERB_PORT="${REVERB_PORT}"
+VITE_REVERB_SCHEME="${REVERB_SCHEME}"
+
+# Opcional: consulta de DNI/RUC
+APIS_PERU_TOKEN=
+```
+
+### 2. Base de datos y recursos
+
+```bash
 php artisan key:generate
-
-# Configurar DB en .env
+php artisan db:create
 php artisan migrate --seed
-
+php artisan storage:link
 npm install
 npm run build
+```
 
-php artisan reverb:start
+> Ejecute los seeders **solo sobre una base vacía**. Repetirlos reinicia saldos de tesorería, correlativos, stock sembrado y contraseñas demo.
+
+### 3. Ejecución
+
+En dos terminales:
+
+```bash
 php artisan serve
+```
+
+```bash
+php artisan reverb:start
+```
+
+Abra `http://localhost:8000`. Para desarrollar la interfaz, ejecute además `npm run dev`. El script `composer dev` no inicia Reverb.
+
+### Primer uso
+
+1. Inicie sesión con una cuenta demo.
+2. Abra una sesión de caja; sin ella no se puede vender.
+3. Registre una venta desde «Nueva venta» (F2).
+
+### Credenciales demo
+
+**Solo para entorno local.** Las crea `UserSeeder`, que no comprueba el entorno: no ejecute estos seeders en un servidor accesible.
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Administrador | `admin@lamksports.test` | `password` |
+| Vendedor | `vendedor@lamksports.test` | `password` |
+| Cajero | `cajero@lamksports.test` | `password` |
+| Encargado de almacén | `almacen@lamksports.test` | `password` |
+
+Los seeders cargan además datos ficticios de la empresa, 50 productos con sus variantes, 4 categorías, 10 marcas, tallas, 2 proveedores, 2 cajas, 2 cuentas de tesorería y las series `T001`, `B001`, `F001` y `C001`.
+
+## Pruebas y cómo ejecutarlas
+
+```bash
+php artisan test
+```
+
+Requiere `.env` con `APP_KEY` y la extensión `pdo_sqlite`. Las pruebas usan SQLite en memoria.
+
+| Archivo | Qué comprueba |
+|---|---|
+| `tests/Feature/Services/VentaServiceIntegrationTest.php` | Una venta al contado: registro, stock, movimiento de caja y auditoría |
+| `tests/Unit/Services/InventarioServiceUnitTest.php` | Rechazo por stock insuficiente y ausencia de error con stock suficiente |
+| `tests/Feature/ExampleTest.php` | La ruta `/` responde 200 |
+| `tests/Unit/ExampleTest.php` | Prueba de ejemplo de la plantilla |
+
+No hay pruebas de anulaciones, compras, caja, cuentas por pagar, tesorería, permisos ni concurrencia. SQLite no reproduce los bloqueos de MySQL. No hay informe de cobertura ni integración continua.
+
+## Roadmap
+
+Orden de prioridad: primero corregir y probar lo existente. Los issues aún no tienen URL.
+
+| ID | Trabajo | Issue |
+|---|---|---|
+| | **Etapa 1 · Correcciones críticas** | |
+| I-01 | Exigir permisos en todas las acciones | PENDIENTE_URL_ISSUE |
+| I-02 | Reparar anulaciones de venta y compra | PENDIENTE_URL_ISSUE |
+| I-03 | Calcular y validar montos en el servidor y retirar la moneda USD | PENDIENTE_URL_ISSUE |
+| I-04 | Proteger escáner, salida HTML y consulta ApiPeru | PENDIENTE_URL_ISSUE |
+| I-05 | Limitar intentos de acceso y cuentas demo | PENDIENTE_URL_ISSUE |
+| I-06 | Modificar stock solo mediante movimientos | PENDIENTE_URL_ISSUE |
+| I-07 | Asegurar transacciones y caja | PENDIENTE_URL_ISSUE |
+| | **Etapa 2 · Núcleo funcional** | |
+| I-08 | Completar cuentas por pagar | PENDIENTE_URL_ISSUE |
+| I-09 | Guardar datos de empresa y aplicar el IGV configurado | PENDIENTE_URL_ISSUE |
+| I-10 | Registrar depósitos y retiros de tesorería | PENDIENTE_URL_ISSUE |
+| I-11 | Corregir estados, arqueo, kardex, costos y catálogo | PENDIENTE_URL_ISSUE |
+| | **Etapa 3 · Calidad** | |
+| I-12 | Añadir integración continua y pruebas sobre MySQL | PENDIENTE_URL_ISSUE |
+| I-13 | Reforzar auditoría, cuentas y privacidad | PENDIENTE_URL_ISSUE |
+| I-14 | Mejorar el flujo de venta y evitar duplicados | PENDIENTE_URL_ISSUE |
+| I-15 | Ajustar indicadores y retirar código sin uso | PENDIENTE_URL_ISSUE |
+| I-19 | Rediseñar la interfaz por tipo de usuario y servir sus recursos con Vite | PENDIENTE_URL_ISSUE |
+| | **Etapa 4 · Funcionalidad nueva** | |
+| I-16 | Conteo físico de inventario con ajustes aprobados | PENDIENTE_URL_ISSUE |
+| | **Etapa 5 · Presentación** | |
+| I-17 | Instalación reproducible y verificada | PENDIENTE_URL_ISSUE |
+| I-18 | Capturas, portada y revisión del README | PENDIENTE_URL_ISSUE |
+
+Candidatas posteriores, sin issue: exportación de reportes en CSV y devoluciones o cambios de talla.
+
+## Cómo contribuir y licencia
+
+**Contribuciones:** consulte la [guía de contribución](CONTRIBUTING.md).
+
+**Licencia:** [MIT](LICENSE).
