@@ -8,6 +8,8 @@
     $saldoPendiente = (float) ($compra->saldo_pendiente ?? $compra->cuentaPorPagar?->saldo_pendiente ?? 0);
     $montoPagado = (float) ($compra->monto_pagado ?? $compra->cuentaPorPagar?->monto_pagado ?? 0);
     $puedeRegistrarPago = $compra->cuentaPorPagar && in_array($estadoPago, ['PENDIENTE', 'PARCIAL'], true);
+    $etiquetaPago = $estadoPago instanceof \BackedEnum ? $estadoPago->value : $estadoPago;
+    $anulada = $compra->estado_documento === \App\Enums\EstadoDocumentoCompra::ANULADA;
 @endphp
 
 <div class="container-fluid px-3 px-md-4 py-4">
@@ -47,8 +49,8 @@
                     <h5 class="mb-0 fw-semibold text-dark fs-6 fs-md-5">
                         <i class="fa-solid fa-file-invoice text-primary me-2"></i>Resumen del Comprobante
                     </h5>
-                    <span class="badge {{ $compra->estado_documento === 'ANULADA' ? 'bg-danger' : 'bg-success' }} bg-opacity-10 text-{{ $compra->estado_documento === 'ANULADA' ? 'danger' : 'success' }} border px-3 py-2 rounded-pill fs-7">
-                        {{ $compra->estado_documento === 'ANULADA' ? 'COMPRA ANULADA' : 'COMPRA RECEPCIONADA' }}
+                    <span class="badge {{ $anulada ? 'bg-danger' : 'bg-success' }} bg-opacity-10 text-{{ $anulada ? 'danger' : 'success' }} border px-3 py-2 rounded-pill fs-7">
+                        {{ $anulada ? 'COMPRA ANULADA' : 'COMPRA RECEPCIONADA' }}
                     </span>
                 </div>
                 <div class="card-body p-3 p-md-4 bg-light bg-opacity-50">
@@ -196,8 +198,8 @@
                 </div>
                 <div class="card-body p-3 p-md-4">
                     <div class="mb-4">
-                        <span class="badge bg-{{ $estadoPago === 'PAGADA' ? 'success' : ($estadoPago === 'PARCIAL' ? 'warning' : ($estadoPago === 'ANULADA' ? 'secondary' : 'danger')) }} text-{{ $estadoPago === 'PAGADA' ? 'success' : ($estadoPago === 'PARCIAL' ? 'warning' : ($estadoPago === 'ANULADA' ? 'secondary' : 'danger')) }} bg-opacity-10 border px-3 py-2 rounded-pill w-100 text-center fs-6">
-                            {{ $estadoPago }}
+                        <span class="badge bg-{{ $etiquetaPago === 'PAGADA' ? 'success' : ($etiquetaPago === 'PARCIAL' ? 'warning' : ($etiquetaPago === 'ANULADA' ? 'secondary' : 'danger')) }} text-{{ $etiquetaPago === 'PAGADA' ? 'success' : ($etiquetaPago === 'PARCIAL' ? 'warning' : ($etiquetaPago === 'ANULADA' ? 'secondary' : 'danger')) }} bg-opacity-10 border px-3 py-2 rounded-pill w-100 text-center fs-6">
+                            {{ $etiquetaPago }}
                         </span>
                     </div>
                     <div class="d-flex justify-content-between mb-2">

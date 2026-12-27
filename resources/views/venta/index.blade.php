@@ -169,7 +169,7 @@
                                 </td>
                                 <td class="text-center">
                                     @php
-                                        $badgeProps = match($item->estado_documento) {
+                                        $badgeProps = match($item->estado_documento?->value) {
                                             'ANULADA' => ['color' => 'danger', 'icon' => 'fa-ban'],
                                             'EMITIDA' => ['color' => 'success', 'icon' => 'fa-check'],
                                             'PENDIENTE' => ['color' => 'warning', 'icon' => 'fa-hourglass-half'],
@@ -192,20 +192,24 @@
                                                 </a>
                                             @endcan
                                             @if($canAnnul)
-                                                @if($item->estado_documento !== 'ANULADA')
+                                                @if($item->estado_documento === \App\Enums\EstadoDocumentoVenta::ANULADA)
+                                                    <button type="button" class="btn btn-sm btn-light border text-muted disabled">
+                                                        <i class="fas fa-ban"></i>
+                                                    </button>
+                                                @elseif(auth()->user()->can('anular', $item))
                                                     @php
                                                         $nombreOperacion = $item->tipo_comprobante ? ($item->tipo_comprobante->value . ' ' . $item->serie . '-' . $item->correlativo) : str_pad($item->id, 6, '0', STR_PAD_LEFT);
                                                     @endphp
-                                                    <button type="button" class="btn btn-sm btn-light border text-danger btn-anular" 
-                                                        data-id="{{ $item->id }}"
+                                                    <button type="button" class="btn btn-sm btn-light border text-danger btn-anular"
+                                                        data-url="{{ route('ventas.destroy', $item) }}"
                                                         data-operacion="{{ $nombreOperacion }}"
                                                         title="Anular operación">
                                                         <i class="fas fa-trash-alt"></i>
                                                     </button>
                                                 @else
-                                                    <button type="button" class="btn btn-sm btn-light border text-muted disabled">
-                                                        <i class="fas fa-ban"></i>
-                                                    </button>
+                                                    <span class="btn btn-sm btn-light border text-muted" title="Turno abierto de otra persona: la anula su dueño o un administrador">
+                                                        <i class="fas fa-lock"></i>
+                                                    </span>
                                                 @endif
                                             @endif
                                         </div>
@@ -268,7 +272,10 @@
                 <form id="formAnularGlobal" action="" method="post" class="mt-3">
                     @method('DELETE')
                     @csrf
-                    <input type="hidden" name="motivo_anulacion" value="Anulada desde el historial por el usuario">
+                    <div class="text-start">
+                        <label for="motivoAnulacion" class="form-label fw-bold text-dark">Motivo de anulación</label>
+                        <textarea class="form-control bg-light" name="motivo_anulacion" id="motivoAnulacion" rows="3" maxlength="1000" required></textarea>
+                    </div>
                     
                     <div class="d-flex justify-content-center gap-2 mt-4">
                         <button type="button" class="btn btn-light fw-bold px-4 rounded-pill border" data-bs-dismiss="modal">Mantener venta</button>
@@ -296,9 +303,10 @@
             
             document.querySelectorAll('.btn-anular').forEach(btn => {
                 btn.addEventListener('click', function() {
-                    const id = this.dataset.id;
                     const operacion = this.dataset.operacion;
-                    document.getElementById('formAnularGlobal').action = `/ventas/${id}`;
+                    const form = document.getElementById('formAnularGlobal');
+                    form.reset();
+                    form.action = this.dataset.url;
                     document.getElementById('textoOperacionGlobal').textContent = operacion;
                     modalAnular.show();
                 });
