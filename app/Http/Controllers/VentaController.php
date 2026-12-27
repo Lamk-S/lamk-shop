@@ -38,6 +38,7 @@ class VentaController extends Controller implements HasMiddleware
                 'comprobante',
                 'cliente.persona.documento',
                 'user:id,name',
+                'sesionCaja',
             ])
             ->withTrashed()
             ->latest('id');
