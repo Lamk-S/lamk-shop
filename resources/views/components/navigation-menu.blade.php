@@ -75,7 +75,7 @@
                     </a>
                 @endcan
 
-                @canany(['ver_kardex', 'gestionar_productos', 'gestionar_categorias', 'gestionar_marcas', 'gestionar_tallas'])
+                @canany(['ver_kardex', 'ver_productos', 'gestionar_productos', 'gestionar_categorias', 'gestionar_marcas', 'gestionar_tallas'])
                     <div class="sb-sidenav-menu-heading pt-1">Inventario Deportivo</div>
                 @endcanany
 
@@ -128,7 +128,7 @@
                     </a>
                 @endcan
 
-                @canany(['gestionar_configuracion', 'ver_auditoria', 'gestionar_usuarios', 'gestionar_roles_permisos'])
+                @canany(['gestionar_comprobantes', 'gestionar_configuracion', 'ver_auditoria', 'gestionar_usuarios', 'gestionar_roles_permisos'])
                     <div class="sb-sidenav-menu-heading pt-1">Sistema</div>
                 @endcanany
 
@@ -165,6 +165,7 @@
             </div>
         </div>
 
+        @can('abrir_caja')
         <div class="sb-sidenav-footer border-top border-secondary bg-dark pb-3">
             <div class="small text-muted mb-1 text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.05em;">Estado de Terminal</div>
 
@@ -194,5 +195,6 @@
                 @endcan
             @endif
         </div>
+        @endcan
     </nav>
 </div>
