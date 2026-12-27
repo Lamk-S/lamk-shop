@@ -13,7 +13,7 @@ class CajaController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:gestionar_cajas|abrir_caja|cerrar_caja|movimientos_caja', only: ['index']),
-            new Middleware('permission:gestionar_cajas', only: ['create', 'store', 'edit', 'update', 'destroy']),
+            new Middleware('permission:gestionar_cajas', only: ['create', 'store', 'edit', 'update', 'destroy', 'restore', 'forceDelete']),
         ];
     }
 
