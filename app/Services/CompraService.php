@@ -212,7 +212,7 @@ class CompraService
         return DB::transaction(function () use ($compra, $motivo, $user, $request) {
             $compra = Compra::query()
                 ->with([
-                    'detalles.productoVariante.producto',
+                    'detalles.productoVariante' => fn ($query) => $query->withTrashed(),
                     'comprobante',
                     'cuentaPorPagar.pagos',
                     'proveedor.persona.documento',
@@ -240,6 +240,10 @@ class CompraService
 
             $compra->update([
                 'estado_documento' => EstadoDocumentoCompra::ANULADA,
+                'estado_pago' => EstadoPago::ANULADA,
+                'monto_pagado' => 0,
+                'saldo_pendiente' => 0,
+                'fecha_pago_total' => null,
                 'motivo_anulacion' => $motivo,
                 'anulado_at' => now(),
             ]);

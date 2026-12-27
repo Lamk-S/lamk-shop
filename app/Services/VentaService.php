@@ -16,6 +16,7 @@ use App\Models\Cliente;
 use App\Models\Comprobante;
 use App\Models\EmpresaConfiguracion;
 use App\Models\MovimientoCaja;
+use App\Models\MovimientoTesoreria;
 use App\Models\PagoVenta;
 use App\Models\Producto;
 use App\Models\ProductoVariante;
@@ -343,13 +344,23 @@ class VentaService
     {
         return DB::transaction(function () use ($venta, $motivo, $user, $request) {
             $venta = Venta::query()
-                ->with(['detalles.productoVariante.producto', 'pagos', 'sesionCaja'])
+                ->with(['detalles.productoVariante' => fn ($query) => $query->withTrashed()])
                 ->whereKey($venta->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($venta->estado_documento === EstadoDocumentoVenta::ANULADA) {
                 return $venta;
+            }
+
+            // Se bloquea el turno para que no se cierre mientras se anula.
+            $sesion = $venta->sesion_caja_id
+                ? SesionCaja::query()->whereKey($venta->sesion_caja_id)->lockForUpdate()->first()
+                : null;
+            $venta->setRelation('sesionCaja', $sesion);
+
+            if ($user->cannot('anular', $venta)) {
+                throw new RuntimeException('Solo quien abrió el turno o un administrador puede anular esta venta mientras la caja siga abierta.');
             }
 
             foreach ($venta->detalles as $detalle) {
@@ -363,57 +374,7 @@ class VentaService
                 );
             }
 
-            $sesion = $venta->sesionCaja;
-            $sesionActiva = $sesion && $sesion->estado_sesion === EstadoSesion::ABIERTA;
-
-            foreach ($venta->pagos as $pago) {
-                $metodoPago = strtoupper($pago->metodo_pago);
-                $montoPago = (float) $pago->monto;
-
-                if ($metodoPago === MetodoPago::EFECTIVO->value) {
-                    if ($sesionActiva) {
-                        MovimientoCaja::create([
-                            'sesion_caja_id' => $sesion->id,
-                            'tipo' => TipoMovimiento::EGRESO,
-                            'origen' => OrigenMovimientoCaja::ANULACION,
-                            'descripcion' => 'Anulación de venta #' . $venta->id,
-                            'monto' => $montoPago,
-                            'referencia_type' => Venta::class,
-                            'referencia_id' => $venta->id,
-                        ]);
-                    } else {
-                        $this->tesoreriaService->registrarAnulacion(
-                            TipoCuenta::EFECTIVO->value,
-                            $montoPago,
-                            OrigenMovimientoTesoreria::ANULACION->value,
-                            'Anulación de venta #' . $venta->id,
-                            $user->id,
-                            $sesion?->id,
-                            $venta->id,
-                            null,
-                            $pago->referencia_operacion
-                        );
-                    }
-                } else {
-                    $this->tesoreriaService->registrarAnulacion(
-                        TipoCuenta::BANCO->value,
-                        $montoPago,
-                        in_array($metodoPago, [MetodoPago::TARJETA->value], true) 
-                            ? OrigenMovimientoTesoreria::VENTA_TARJETA->value 
-                            : OrigenMovimientoTesoreria::VENTA_TRANSFERENCIA->value,
-                        'Anulación de venta #' . $venta->id,
-                        $user->id,
-                        $sesion?->id,
-                        $venta->id,
-                        null,
-                        $pago->referencia_operacion
-                    );
-                }
-            }
-
-            if ($sesionActiva) {
-                $this->cajaService->recalcularSaldoEsperado($sesion);
-            }
+            $this->devolverDineroDeVenta($venta, $sesion, $user);
 
             $venta->update([
                 'estado_documento' => EstadoDocumentoVenta::ANULADA,
@@ -443,5 +404,58 @@ class VentaService
                 'pagos',
             ]);
         });
+    }
+
+    /**
+     * Devuelve el dinero según los movimientos que la venta registró, no según sus pagos,
+     * para que el vuelto ya entregado no se devuelva dos veces.
+     */
+    protected function devolverDineroDeVenta(Venta $venta, ?SesionCaja $sesion, User $user): void
+    {
+        $descripcion = 'Anulación de venta #' . $venta->id;
+
+        $movimientosCaja = MovimientoCaja::query()
+            ->where('referencia_type', Venta::class)
+            ->where('referencia_id', $venta->id)
+            ->where('origen', OrigenMovimientoCaja::VENTA)
+            ->get();
+
+        $efectivoNeto = round(
+            (float) $movimientosCaja->where('tipo', TipoMovimiento::INGRESO)->sum('monto')
+                - (float) $movimientosCaja->where('tipo', TipoMovimiento::EGRESO)->sum('monto'),
+            2
+        );
+
+        if ($efectivoNeto > 0) {
+            if ($sesion && $sesion->estado_sesion === EstadoSesion::ABIERTA) {
+                MovimientoCaja::create([
+                    'sesion_caja_id' => $sesion->id,
+                    'tipo' => TipoMovimiento::EGRESO,
+                    'origen' => OrigenMovimientoCaja::ANULACION,
+                    'descripcion' => $descripcion,
+                    'monto' => $efectivoNeto,
+                    'referencia_type' => Venta::class,
+                    'referencia_id' => $venta->id,
+                ]);
+
+                $this->cajaService->recalcularSaldoEsperado($sesion);
+            } else {
+                // El turno ya se cerró y su efectivo está en tesorería.
+                $this->tesoreriaService->registrarEgresoEfectivo([
+                    'user_id' => $user->id,
+                    'sesion_caja_id' => $sesion?->id,
+                    'venta_id' => $venta->id,
+                    'origen' => OrigenMovimientoTesoreria::ANULACION,
+                    'descripcion' => $descripcion,
+                    'monto' => $efectivoNeto,
+                ]);
+            }
+        }
+
+        MovimientoTesoreria::query()
+            ->where('venta_id', $venta->id)
+            ->where('tipo', TipoMovimiento::INGRESO)
+            ->get()
+            ->each(fn (MovimientoTesoreria $movimiento) => $this->tesoreriaService->revertirMovimiento($movimiento, $descripcion, $user->id));
     }
 }

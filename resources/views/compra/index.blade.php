@@ -153,13 +153,13 @@
                                 </td>
                                 <td class="text-center">
                                     @php
-                                        $badgeDocColor = match($item->estado_documento) {
+                                        $badgeDocColor = match($item->estado_documento?->value) {
                                             'ANULADA' => 'danger',
                                             'RECEPCIONADA' => 'success',
                                             'PENDIENTE' => 'warning',
                                             default => 'secondary'
                                         };
-                                        $pagoColor = match($item->estado_pago) {
+                                        $pagoColor = match($item->estado_pago?->value) {
                                             'PAGADA' => 'success',
                                             'PARCIAL' => 'warning',
                                             'PENDIENTE', 'ANULADA' => 'danger',
@@ -185,9 +185,9 @@
                                                 <i class="fas fa-eye"></i>
                                             </a>
                                             @if($canAnnul)
-                                                @if($item->estado_documento !== 'ANULADA')
+                                                @if($item->estado_documento !== \App\Enums\EstadoDocumentoCompra::ANULADA)
                                                     <button type="button" class="btn btn-sm btn-light border text-danger btn-anular" 
-                                                        data-id="{{ $item->id }}" 
+                                                        data-url="{{ route('compras.destroy', $item) }}"
                                                         data-comprobante="{{ $item->tipo_comprobante ? ($item->tipo_comprobante->value . ' ' . $item->serie . '-' . $item->correlativo) : str_pad($item->id, 6, '0', STR_PAD_LEFT) }}"
                                                         title="Anular compra">
                                                         <i class="fas fa-trash-alt"></i>
@@ -255,15 +255,19 @@
                     <div class="text-danger mb-3"><i class="fas fa-triangle-exclamation fa-4x opacity-75"></i></div>
                     <h4 class="fw-bold text-dark">¿Anular abastecimiento?</h4>
                     <p class="text-muted mb-0">
-                        La compra <strong id="modalAnularDoc"></strong> será revertida y el stock ingresado se descontará del inventario general.
+                        La compra <strong id="modalAnularDoc"></strong> será revertida: el stock ingresado se descontará y los pagos volverán a tesorería.
                     </p>
-                </div>
-                <div class="modal-footer border-0 pt-0 justify-content-center pb-4">
-                    <button type="button" class="btn btn-light fw-bold px-4 rounded-pill border" data-bs-dismiss="modal">Mantener compra</button>
-                    <form id="formAnularGlobal" action="" method="post">
+                    <form id="formAnularGlobal" action="" method="post" class="mt-3">
                         @method('DELETE')
                         @csrf
-                        <button type="submit" class="btn btn-danger fw-bold px-4 rounded-pill shadow-sm">Sí, Anular</button>
+                        <div class="text-start">
+                            <label for="motivoAnulacion" class="form-label fw-bold text-dark">Motivo de anulación</label>
+                            <textarea class="form-control bg-light" name="motivo_anulacion" id="motivoAnulacion" rows="3" maxlength="1000" required></textarea>
+                        </div>
+                        <div class="d-flex justify-content-center gap-2 mt-4">
+                            <button type="button" class="btn btn-light fw-bold px-4 rounded-pill border" data-bs-dismiss="modal">Mantener compra</button>
+                            <button type="submit" class="btn btn-danger fw-bold px-4 rounded-pill shadow-sm">Sí, Anular</button>
+                        </div>
                     </form>
                 </div>
             </div>
@@ -285,10 +289,11 @@
             const modalGlobal = new bootstrap.Modal(modalObj);
             document.querySelectorAll('.btn-anular').forEach(btn => {
                 btn.addEventListener('click', function() {
-                    const id = this.dataset.id;
                     const doc = this.dataset.comprobante;
                     document.getElementById('modalAnularDoc').textContent = doc;
-                    document.getElementById('formAnularGlobal').action = `/compras/${id}`;
+                    const form = document.getElementById('formAnularGlobal');
+                    form.reset();
+                    form.action = this.dataset.url;
                     modalGlobal.show();
                 });
             });
