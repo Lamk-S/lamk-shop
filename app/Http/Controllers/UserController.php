@@ -17,7 +17,7 @@ class UserController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:gestionar_usuarios', only: ['index', 'create', 'store', 'edit', 'update', 'destroy']),
+            new Middleware('permission:gestionar_usuarios', only: ['index', 'create', 'store', 'edit', 'update', 'destroy', 'restore', 'forceDelete']),
         ];
     }
 

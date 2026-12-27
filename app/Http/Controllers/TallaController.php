@@ -17,7 +17,7 @@ class TallaController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:gestionar_tallas', only: ['index', 'create', 'store', 'edit', 'update', 'destroy']),
+            new Middleware('permission:gestionar_tallas', only: ['index', 'create', 'store', 'edit', 'update', 'destroy', 'restore', 'forceDelete']),
         ];
     }
 

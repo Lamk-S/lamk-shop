@@ -18,7 +18,7 @@ class ProveedorController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:gestionar_proveedores', only: ['index', 'create', 'store', 'edit', 'update', 'destroy']),
+            new Middleware('permission:gestionar_proveedores', only: ['index', 'create', 'store', 'edit', 'update', 'destroy', 'restore', 'forceDelete']),
         ];
     }
 

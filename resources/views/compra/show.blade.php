@@ -7,7 +7,7 @@
     $estadoPago = $compra->estado_pago ?? ($compra->cuentaPorPagar?->estado ?? 'PENDIENTE');
     $saldoPendiente = (float) ($compra->saldo_pendiente ?? $compra->cuentaPorPagar?->saldo_pendiente ?? 0);
     $montoPagado = (float) ($compra->monto_pagado ?? $compra->cuentaPorPagar?->monto_pagado ?? 0);
-    $puedeRegistrarPago = $compra->cuentaPorPagar && in_array($estadoPago, ['PENDIENTE', 'PARCIAL'], true);
+    $puedeRegistrarPago = auth()->user()->can('gestionar_tesoreria') && $compra->cuentaPorPagar && in_array($estadoPago, ['PENDIENTE', 'PARCIAL'], true);
     $etiquetaPago = $estadoPago instanceof \BackedEnum ? $estadoPago->value : $estadoPago;
     $anulada = $compra->estado_documento === \App\Enums\EstadoDocumentoCompra::ANULADA;
 @endphp

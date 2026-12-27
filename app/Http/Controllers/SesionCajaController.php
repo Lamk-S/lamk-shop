@@ -22,7 +22,7 @@ class SesionCajaController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:gestionar_cajas|abrir_caja|cerrar_caja', only: ['index', 'show']),
+            new Middleware('permission:gestionar_cajas|abrir_caja|cerrar_caja', only: ['index', 'show', 'ticket']),
             new Middleware('permission:abrir_caja', only: ['create', 'store']),
             new Middleware('permission:cerrar_caja', only: ['destroy']),
         ];
@@ -111,6 +111,8 @@ class SesionCajaController extends Controller implements HasMiddleware
 
     public function destroy(Request $request, SesionCaja $sesion_caja)
     {
+        abort_unless($request->user()->can('cerrar', $sesion_caja), 403);
+
         $data = $request->validate([
             'saldo_final_declarado' => ['required', 'numeric', 'min:0'],
             'observacion_cierre' => ['nullable', 'string', 'max:1000'],

@@ -17,7 +17,7 @@ class PagoCompraController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:gestionar_tesoreria|registrar_compras', only: ['index', 'store']),
+            new Middleware('permission:gestionar_tesoreria', only: ['index', 'store']),
         ];
     }
 
