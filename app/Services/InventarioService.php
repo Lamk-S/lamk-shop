@@ -165,7 +165,7 @@ class InventarioService
         ?User $user = null
     ): Kardex {
         return DB::transaction(function () use ($variante, $cantidad, $costoUnitario, $descripcion, $origen, $user) {
-            $locked = ProductoVariante::query()
+            $locked = ProductoVariante::withTrashed()
                 ->with('producto')
                 ->whereKey($variante->id)
                 ->lockForUpdate()
@@ -214,7 +214,7 @@ class InventarioService
         ?User $user = null
     ): Kardex {
         return DB::transaction(function () use ($variante, $cantidad, $costoUnitario, $descripcion, $origen, $user) {
-            $locked = ProductoVariante::query()
+            $locked = ProductoVariante::withTrashed()
                 ->with('producto')
                 ->whereKey($variante->id)
                 ->lockForUpdate()
