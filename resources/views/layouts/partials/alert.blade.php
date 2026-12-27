@@ -1,4 +1,4 @@
-@if(session('success') || session('warning') || session('error'))
+@if(session('success') || session('warning') || session('error') || $errors->has('error'))
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const Toast = Swal.mixin({
@@ -18,7 +18,7 @@
 
         const successMsg = "{{ session('success') }}";
         const warningMsg = "{{ session('warning') }}";
-        const errorMsg = "{{ session('error') }}";
+        const errorMsg = "{{ session('error') ?: $errors->first('error') }}";
 
         if (successMsg !== "") {
             Toast.fire({ icon: 'success', title: successMsg });
