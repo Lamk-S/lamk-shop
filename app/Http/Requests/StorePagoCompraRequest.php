@@ -13,7 +13,7 @@ class StorePagoCompraRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('registrar_compras') ?? false;
+        return $this->user()?->can('gestionar_tesoreria') ?? false;
     }
 
     protected function prepareForValidation(): void
