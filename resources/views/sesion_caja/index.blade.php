@@ -157,7 +157,7 @@
                                         <a href="{{ route('sesiones-caja.show', $item) }}" class="btn btn-sm btn-light border text-primary" data-bs-toggle="tooltip" title="Ver auditoría de caja">
                                             <i class="fas fa-file-invoice-dollar"></i>
                                         </a>
-                                        @can('cerrar_caja')
+                                        @can('cerrar', $item)
                                             @if($esAbierta)
                                                 <button type="button" 
                                                         class="btn btn-sm btn-dark" 
