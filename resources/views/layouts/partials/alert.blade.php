@@ -16,20 +16,20 @@
             }
         });
 
-        const successMsg = "{{ session('success') }}";
-        const warningMsg = "{{ session('warning') }}";
-        const errorMsg = "{{ session('error') ?: $errors->first('error') }}";
+        const successMsg = {{ Js::from((string) (session('success')), JSON_UNESCAPED_UNICODE) }};
+        const warningMsg = {{ Js::from((string) (session('warning')), JSON_UNESCAPED_UNICODE) }};
+        const errorMsg = {{ Js::from((string) (session('error') ?: $errors->first('error')), JSON_UNESCAPED_UNICODE) }};
 
         if (successMsg !== "") {
-            Toast.fire({ icon: 'success', title: successMsg });
+            Toast.fire({ icon: 'success', titleText: successMsg });
         }
 
         if (warningMsg !== "") {
-            Toast.fire({ icon: 'warning', title: warningMsg });
+            Toast.fire({ icon: 'warning', titleText: warningMsg });
         }
         
         if (errorMsg !== "") {
-            Toast.fire({ icon: 'error', title: errorMsg });
+            Toast.fire({ icon: 'error', titleText: errorMsg });
         }
     });
 </script>

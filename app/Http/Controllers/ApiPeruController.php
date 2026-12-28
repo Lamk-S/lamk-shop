@@ -10,12 +10,12 @@ class ApiPeruController extends Controller
 {
     public function consultar(Request $request): JsonResponse
     {
-        $documento = trim($request->query('documento'));
+        $documento = trim((string) $request->query('documento'));
         
         // Inferir el tipo por la longitud: 8 es DNI, 11 es RUC
         $tipo = strlen($documento) === 11 ? 'ruc' : (strlen($documento) === 8 ? 'dni' : null);
 
-        if (!$tipo) {
+        if (!$tipo || !ctype_digit($documento)) {
             return response()->json(['error' => 'El documento debe tener 8 (DNI) o 11 (RUC) dígitos.'], 422);
         }
 
@@ -31,8 +31,8 @@ class ApiPeruController extends Controller
             ? "https://dniruc.apisperu.com/api/v1/ruc/{$documento}?token={$token}" 
             : "https://dniruc.apisperu.com/api/v1/dni/{$documento}?token={$token}";
 
-        // Hacemos la petición GET (desactivamos verify por si tu entorno local no tiene SSL configurado)
-        $response = Http::withOptions(['verify' => false])->get($url);
+        // El certificado se verifica siempre. Si PHP no tiene certificados raíz, configure curl.cainfo en php.ini.
+        $response = Http::timeout(10)->get($url);
 
         if ($response->successful()) {
             $data = $response->json();

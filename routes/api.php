@@ -7,7 +7,7 @@ use App\Events\BarcodeScanned;
 use App\Models\ProductoVariante;
 use App\Models\Producto;
 
-Route::post('/scanner/push', function (Request $request) {
+Route::middleware(['throttle:120,1', \App\Http\Middleware\VerificarTokenEscaner::class])->post('/scanner/push', function (Request $request) {
     $request->validate([
         'codigo' => 'required|string',
     ]);

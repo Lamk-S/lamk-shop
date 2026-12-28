@@ -224,8 +224,8 @@
                     error: function(xhr) {
                         if (xhr.status === 422) {
                             let errors = xhr.responseJSON.errors || {};
-                            let errorMsg = Object.values(errors).map(err => err.join('<br>')).join('<br>');
-                            if(!errorMsg && xhr.responseJSON.error) errorMsg = xhr.responseJSON.error;
+                            let errorMsg = Object.values(errors).map(err => err.map(escapeHtml).join('<br>')).join('<br>');
+                            if(!errorMsg && xhr.responseJSON.error) errorMsg = escapeHtml(xhr.responseJSON.error);
                             Swal.fire({ icon: 'error', title: 'Verifica los datos', html: errorMsg });
                         } else {
                             showToast('Ocurrió un error al guardar', 'error');
@@ -256,7 +256,7 @@
         $('#costo_unitario').val(costoCompra.toFixed(2));
         $('#precio_venta_ref').val(precioVenta.toFixed(2));
         $('#variante_resumen').html(
-            `<strong>${$option.data('producto') ?? 'Producto'}</strong> · ${$option.data('talla') ?? 'Sin talla'}`
+            `<strong>${escapeHtml($option.data('producto') ?? 'Producto')}</strong> · ${escapeHtml($option.data('talla') ?? 'Sin talla')}`
         );
     }
 
@@ -353,10 +353,10 @@
                         <input type="hidden" name="detalles[${index}][costo_unitario]" value="${item.costo_unitario}">
                         <input type="hidden" name="detalles[${index}][precio_venta]" value="${item.precio_venta}">
                         <input type="hidden" name="detalles[${index}][descuento]" value="${item.descuento}">
-                        <div>${item.producto}</div>
-                        <div class="small text-muted">${item.codigo}</div>
+                        <div>${escapeHtml(item.producto)}</div>
+                        <div class="small text-muted">${escapeHtml(item.codigo)}</div>
                     </td>
-                    <td class="align-middle text-center">${item.talla}</td>
+                    <td class="align-middle text-center">${escapeHtml(item.talla)}</td>
                     <td class="align-middle text-center">${item.cantidad}</td>
                     <td class="align-middle text-end">${item.costo_unitario.toFixed(2)}</td>
                     <td class="align-middle text-end text-muted">${item.precio_venta.toFixed(2)}</td>
@@ -445,7 +445,7 @@
             timer: 2000,
             timerProgressBar: true,
             icon: icon,
-            title: message
+            titleText: message
         });
     }
 

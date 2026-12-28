@@ -309,8 +309,8 @@
                         error: function(xhr) {
                             if (xhr.status === 422) {
                                 let errors = xhr.responseJSON.errors || {};
-                                let errorMsg = Object.values(errors).map(err => err.join('<br>')).join('<br>');
-                                if (!errorMsg && xhr.responseJSON.error) errorMsg = xhr.responseJSON.error;
+                                let errorMsg = Object.values(errors).map(err => err.map(escapeHtml).join('<br>')).join('<br>');
+                                if (!errorMsg && xhr.responseJSON.error) errorMsg = escapeHtml(xhr.responseJSON.error);
                                 Swal.fire({ icon: 'error', title: 'Verifica los datos', html: errorMsg });
                             } else {
                                 showToast('Ocurrió un error al guardar', 'error');
@@ -439,7 +439,7 @@
 
                 $('#stock').val(stock);
                 $('#precio_venta').val(precioVenta.toFixed(2));
-                $('#variante_resumen').html(`<strong>${meta?.producto ?? $option.data('producto')}</strong> · ${meta?.talla ?? $option.data('talla')}`);
+                $('#variante_resumen').html(`<strong>${escapeHtml(meta?.producto ?? $option.data('producto'))}</strong> · ${escapeHtml(meta?.talla ?? $option.data('talla'))}`);
                 $('#btn_agregar').prop('disabled', false); 
             }
 
@@ -527,10 +527,10 @@
                             <input type="hidden" name="detalles[${index}][precio_unitario]" value="${item.precio_unitario}">
                             <input type="hidden" name="detalles[${index}][descuento]" value="${item.descuento}">
                             
-                            <div class="fw-bold text-dark mb-1">${item.producto}</div>
+                            <div class="fw-bold text-dark mb-1">${escapeHtml(item.producto)}</div>
                             <div class="d-flex align-items-center gap-2 small text-muted">
-                                <span class="badge bg-light text-dark border">${item.talla}</span>
-                                <span class="font-monospace">${item.codigo_producto}</span>
+                                <span class="badge bg-light text-dark border">${escapeHtml(item.talla)}</span>
+                                <span class="font-monospace">${escapeHtml(item.codigo_producto)}</span>
                             </div>
                         </td>
                         <td class="align-middle text-center">
@@ -646,6 +646,15 @@
                 return Number(parseFloat(num).toFixed(decimales));
             }
 
+            function escapeHtml(text) {
+                return String(text ?? '')
+                    .replaceAll('&', '&amp;')
+                    .replaceAll('<', '&lt;')
+                    .replaceAll('>', '&gt;')
+                    .replaceAll('"', '&quot;')
+                    .replaceAll("'", '&#039;');
+            }
+
             function showToast(message, icon = 'error') {
                 Swal.fire({
                     toast: true,
@@ -654,7 +663,7 @@
                     timer: 1500,
                     timerProgressBar: true,
                     icon: icon,
-                    title: message
+                    titleText: message
                 });
             }
         });
