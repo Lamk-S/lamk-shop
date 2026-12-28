@@ -397,11 +397,12 @@
                         div.style.minWidth = '75px';
                         
                         div.innerHTML = `
-                            <span class="d-block fw-bold ${hasStock ? 'text-primary' : 'text-danger'}">${v.nombre}</span>
+                            <span class="d-block fw-bold ${hasStock ? 'text-primary' : 'text-danger'}"></span>
                             <span class="d-block ${hasStock ? 'text-dark fw-medium' : 'text-danger fw-bold'}" style="font-size: 0.75rem;">
                                 ${hasStock ? v.stock_actual + ' ud.' : 'Agotado'}
                             </span>
                         `;
+                        div.firstElementChild.textContent = v.nombre;
                         fragment.appendChild(div);
                     });
                     variantesList.appendChild(fragment);

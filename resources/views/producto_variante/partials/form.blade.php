@@ -129,7 +129,7 @@
                     tallaSelect.append(`<optgroup label="${labels[grupo] || grupo}"></optgroup>`);
                     const lastGroup = tallaSelect.find('optgroup').last();
                     grupos[grupo].forEach(t => {
-                        lastGroup.append(`<option value="${t.id}">${t.codigo} — ${t.nombre}</option>`);
+                        lastGroup.append($('<option>', { value: t.id, text: `${t.codigo} — ${t.nombre}` }));
                     });
                 });
             }

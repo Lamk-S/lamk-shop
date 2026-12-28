@@ -33,13 +33,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     iconContainer.className = 'bg-danger bg-opacity-10 text-danger rounded-circle d-inline-flex align-items-center justify-content-center mb-2';
                     iconContainer.innerHTML = '<i class="fas fa-trash-alt fa-3x"></i>'; 
                     title.textContent = '¿Eliminar / Desactivar?';
-                    desc.innerHTML = `El registro de <strong>${nombre}</strong> pasará a la papelera.`;
+                    desc.replaceChildren('El registro de ', Object.assign(document.createElement('strong'), { textContent: nombre }), ' pasará a la papelera.');
                     btnSubmit.className = 'btn btn-danger fw-bold px-4 rounded-pill shadow-sm';
                 } else {
                     iconContainer.className = 'bg-success bg-opacity-10 text-success rounded-circle d-inline-flex align-items-center justify-content-center mb-2';
                     iconContainer.innerHTML = '<i class="fas fa-trash-restore-alt fa-3x"></i>'; 
                     title.textContent = '¿Restaurar registro?';
-                    desc.innerHTML = `El registro de <strong>${nombre}</strong> volverá a estar operativo.`;
+                    desc.replaceChildren('El registro de ', Object.assign(document.createElement('strong'), { textContent: nombre }), ' volverá a estar operativo.');
                     btnSubmit.className = 'btn btn-success fw-bold px-4 rounded-pill shadow-sm';
                 }
                 modalConfirm.show();
