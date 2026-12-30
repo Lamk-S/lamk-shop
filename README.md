@@ -32,18 +32,17 @@ Una tienda deportiva vende el mismo producto en varias tallas y necesita saber q
 
 ### Limitaciones conocidas
 
-Proceden de una revisión estática del código. La columna «Issue» remite al [roadmap](#roadmap).
+Proceden de la revisión del código. La columna «Issue» remite al [roadmap](#roadmap).
 
 | Área | Situación actual | Issue |
 |---|---|---|
-| Anulaciones | Anular una venta, o una compra con pagos, termina en error | I-02 |
-| Cuentas por pagar | No se puede pagar desde la interfaz; la compra a crédito sin pago inicial falla | I-08 |
+| Cuentas por pagar | No se puede pagar desde la interfaz | I-08 |
 | Empresa e IGV | La configuración no se puede guardar; la pantalla de venta calcula con IGV fijo de 18 % | I-09 |
 | Tesorería | Las cuentas inician en 0 y no hay depósitos: una compra con pago inmediato falla hasta que ingrese dinero | I-10 |
 | Montos | El servidor acepta el precio y el descuento que envía el navegador; las compras no limitan el pago y admiten USD sin tipo de cambio | I-03 |
 | Comprobantes | Una factura se acepta en el servidor sin que el cliente tenga RUC | I-03 |
-| Permisos | Restaurar y eliminar definitivamente no exigen permiso; hay comprobantes visibles sin permiso; se puede cerrar la caja de otro usuario | I-01 |
-| Seguridad web | La API del escáner es pública, hay XSS almacenado y la consulta de DNI/RUC no verifica TLS | I-04 |
+| Permisos | Quien gestiona clientes o proveedores (incluidos vendedor y cajero con los clientes) también puede eliminarlos definitivamente | Sin issue |
+| Despliegue | La consulta de DNI/RUC lee `env()` desde el controlador y falla con `php artisan config:cache` | I-17 |
 | Acceso | No hay límite de intentos de inicio de sesión | I-05 |
 | Inventario | El stock se puede sobrescribir desde los formularios sin registro en kardex | I-06 |
 | Caja y pagos | El saldo inicial es libre; el pago a proveedor no es transaccional | I-07 |
@@ -54,7 +53,7 @@ Proceden de una revisión estática del código. La columna «Issue» remite al 
 
 ## Funcionalidades
 
-El estado indica lo que se desprende del código, no de pruebas de ejecución. Las capturas se añadirán tras el rediseño.
+El estado se desprende del código; las anulaciones, los permisos por rol y la protección web tienen además pruebas automatizadas. Las capturas se añadirán tras el rediseño.
 
 ### Punto de venta — parcial
 
@@ -64,7 +63,8 @@ El estado indica lo que se desprende del código, no de pruebas de ejecución. L
 - Validación de stock en el servidor para evitar sobreventa.
 - Alta rápida de clientes y consulta opcional de DNI/RUC mediante ApiPeru.
 - Ticket imprimible de 80 mm con correlativo por serie.
-- Escáner remoto: `POST /api/scanner/push` envía el código a las pantallas de venta abiertas mediante Reverb.
+- Anulación con motivo obligatorio: repone stock y devuelve el dinero. Con el turno abierto solo anulan su dueño o el administrador; con el turno cerrado, el efectivo sale de tesorería.
+- Escáner remoto: `POST /api/scanner/push` envía el código a las pantallas de venta abiertas mediante Reverb. Exige la cabecera `X-Scanner-Token` y admite hasta 120 peticiones por minuto.
 
 <!-- <img src="docs/images/venta-ticket.png" alt="Ticket de venta de 80 mm con detalle, totales y pagos" width="320"> -->
 
@@ -72,6 +72,7 @@ El estado indica lo que se desprende del código, no de pruebas de ejecución. L
 
 - Una sesión abierta por caja y por usuario.
 - Movimientos manuales, saldo esperado, arqueo al cierre y traslado del excedente sobre el fondo fijo a tesorería.
+- Solo el dueño del turno o el administrador pueden cerrarlo.
 
 <!-- <img src="docs/images/caja-sesion.png" alt="Detalle de una sesión de caja abierta con sus movimientos y saldo esperado" width="420"> -->
 
@@ -88,6 +89,7 @@ El estado indica lo que se desprende del código, no de pruebas de ejecución. L
 ### Compras, proveedores y tesorería — parcial
 
 - Registro de compras con ingreso de stock, pagos y egreso de tesorería.
+- Anulación de compras: retira el stock y devuelve a tesorería lo pagado; se rechaza si la mercadería ya se vendió.
 - Cuentas de efectivo y banco con historial de movimientos.
 - Cuentas por pagar: se generan al comprar, pero **no se pueden saldar desde la interfaz**.
 
@@ -95,7 +97,7 @@ El estado indica lo que se desprende del código, no de pruebas de ejecución. L
 
 ### Administración — parcial
 
-- Usuarios, 4 roles y 23 permisos (spatie/laravel-permission).
+- Usuarios, 4 roles y 23 permisos (spatie/laravel-permission); el menú muestra a cada rol solo lo que puede abrir.
 - Auditoría de creación de ventas y compras.
 - Panel con indicadores; el umbral de stock bajo está fijado en 10.
 - Atajos F2 (nueva venta), F3 (kardex) y F4 (sesiones de caja), inactivos mientras el cursor está en un campo de texto.
@@ -120,7 +122,7 @@ El estado indica lo que se desprende del código, no de pruebas de ejecución. L
 | Transacciones con `lockForUpdate` | Protege stock y correlativos entre cajas | No hay pruebas concurrentes ni reintento ante interbloqueos |
 | Importes en `decimal(12,2)` | Almacenamiento exacto | Varios cálculos en PHP y JavaScript usan punto flotante |
 | Copia de datos en los detalles | El historial no cambia al editar el catálogo | Duplica información |
-| Reverb para el escáner remoto | Envía lecturas a la caja sin recargar | Requiere un proceso adicional; el canal es público |
+| Reverb para el escáner remoto | Envía lecturas a la caja sin recargar | Requiere un proceso adicional; si no responde, el escáner devuelve error; el canal es público |
 | Librerías de interfaz por CDN | Menos configuración de compilación | Depende de internet y de terceros |
 
 ### Separación de responsabilidades y SOLID
@@ -147,7 +149,7 @@ flowchart LR
     CTR --> ORM
     ORM --> DB[("MySQL")]
     CTR --> EXT["ApiPeru<br/>consulta DNI/RUC"]
-    SCN["Lector externo"] --> API["POST /api/scanner/push"]
+    SCN["Lector externo"] -->|"X-Scanner-Token"| API["POST /api/scanner/push"]
     API --> EVT["Evento BarcodeScanned"]
     EVT --> REV["Reverb"]
     REV --> NAV
@@ -212,9 +214,9 @@ También existen `users`, las tablas de roles y permisos, `comprobantes`, `empre
 
 | Principio | Aplicación verificable | Evidencia | Límite o compromiso |
 |---|---|---|---|
-| Seguridad desde el inicio | CSRF, contraseñas con hash, regeneración de sesión y permisos | `LoginController`, `routes/web.php` | Permisos incompletos, sin límite de intentos y API abierta |
+| Seguridad desde el inicio | CSRF, contraseñas con hash, regeneración de sesión, permisos, clave para el escáner y verificación TLS | `LoginController`, `routes/web.php`, `VerificarTokenEscaner` | Sin límite de intentos de acceso; canal de difusión público |
 | Integridad de datos | Claves foráneas, restricciones únicas y bloqueos | `database/migrations`, `app/Services` | El stock editable rompe la trazabilidad |
-| Privacidad | Escape de salida por defecto en Blade | `resources/views` | XSS en scripts, datos personales en logs y nombres enviados a ui-avatars |
+| Privacidad | Escape de salida por defecto en Blade | `resources/views` | Datos personales en logs y nombres enviados a ui-avatars |
 | Enfoque en el usuario | Escáner, pagos combinados, atajos e interfaz en español | `resources/views/venta`, `resources/js` | Accesibilidad y uso en tableta sin verificar |
 | Compatibilidad | PHP ^8.2, Laravel 12 y Vite 7 | `composer.json`, `package.json` | Versiones de MySQL y navegadores sin declarar |
 
@@ -268,6 +270,9 @@ DB_PASSWORD=su_clave
 # No hay migración para la tabla de trabajos en cola
 QUEUE_CONNECTION=sync
 
+# Obligatorio para el escáner remoto; sin clave, el endpoint queda cerrado
+SCANNER_TOKEN=defina_una_clave_larga
+
 BROADCAST_CONNECTION=reverb
 REVERB_APP_ID=defina_un_identificador
 REVERB_APP_KEY=defina_una_clave
@@ -283,6 +288,12 @@ VITE_REVERB_SCHEME="${REVERB_SCHEME}"
 
 # Opcional: consulta de DNI/RUC
 APIS_PERU_TOKEN=
+```
+
+Para generar `SCANNER_TOKEN`:
+
+```bash
+php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
 ```
 
 ### 2. Base de datos y recursos
@@ -312,6 +323,21 @@ php artisan reverb:start
 
 Abra `http://localhost:8000`. Para desarrollar la interfaz, ejecute además `npm run dev`. El script `composer dev` no inicia Reverb.
 
+### Escáner remoto
+
+```bash
+curl -X POST http://localhost:8000/api/scanner/push \
+  -H "Accept: application/json" \
+  -H "X-Scanner-Token: su_clave" \
+  -d "codigo=LAM-ZAP-001-40"
+```
+
+Para usar otros equipos de la red local:
+
+1. Ponga la IP del servidor en `APP_URL` y `REVERB_HOST`.
+2. Ejecute `php artisan config:clear` y `npm run build`.
+3. Inicie Laravel con `php artisan serve --host=0.0.0.0` y reinicie Reverb.
+
 ### Primer uso
 
 1. Inicie sesión con una cuenta demo.
@@ -334,7 +360,7 @@ Los seeders cargan además datos ficticios de la empresa, 50 productos con sus v
 ## Pruebas y cómo ejecutarlas
 
 ```bash
-php artisan test
+composer test
 ```
 
 Requiere `.env` con `APP_KEY` y la extensión `pdo_sqlite`. Las pruebas usan SQLite en memoria.
@@ -342,23 +368,26 @@ Requiere `.env` con `APP_KEY` y la extensión `pdo_sqlite`. Las pruebas usan SQL
 | Archivo | Qué comprueba |
 |---|---|
 | `tests/Feature/Services/VentaServiceIntegrationTest.php` | Una venta al contado: registro, stock, movimiento de caja y auditoría |
+| `tests/Feature/Anulacion/` | Anulación de ventas y compras: stock, dinero, turnos, permisos y doble anulación |
+| `tests/Feature/Permisos/PermisosPorRolTest.php` | Acciones protegidas, cierre de turnos y menú de cada rol |
+| `tests/Feature/Seguridad/SeguridadWebTest.php` | Clave del escáner, verificación TLS, validación del documento y avisos sin HTML |
 | `tests/Unit/Services/InventarioServiceUnitTest.php` | Rechazo por stock insuficiente y ausencia de error con stock suficiente |
 | `tests/Feature/ExampleTest.php` | La ruta `/` responde 200 |
 | `tests/Unit/ExampleTest.php` | Prueba de ejemplo de la plantilla |
 
-No hay pruebas de anulaciones, compras, caja, cuentas por pagar, tesorería, permisos ni concurrencia. SQLite no reproduce los bloqueos de MySQL. No hay informe de cobertura ni integración continua.
+No hay pruebas específicas del registro de compras, el arqueo de caja, el pago a proveedores desde la interfaz, los depósitos de tesorería ni la concurrencia. SQLite no reproduce los bloqueos de MySQL. No hay informe de cobertura ni integración continua.
 
 ## Roadmap
 
-Orden de prioridad: primero corregir y probar lo existente. Los issues aún no tienen URL.
+Orden de prioridad: primero corregir y probar lo existente. Los issues pendientes aún no tienen URL.
 
-| ID | Trabajo | Issue |
+| ID | Trabajo | Issue o estado |
 |---|---|---|
 | | **Etapa 1 · Correcciones críticas** | |
-| I-01 | Exigir permisos en todas las acciones | PENDIENTE_URL_ISSUE |
-| I-02 | Reparar anulaciones de venta y compra | PENDIENTE_URL_ISSUE |
+| I-01 | Exigir permisos en todas las acciones | Corregido |
+| I-02 | Reparar anulaciones de venta y compra | Corregido |
 | I-03 | Calcular y validar montos en el servidor y retirar la moneda USD | PENDIENTE_URL_ISSUE |
-| I-04 | Proteger escáner, salida HTML y consulta ApiPeru | PENDIENTE_URL_ISSUE |
+| I-04 | Proteger escáner, salida HTML y consulta ApiPeru | Corregido |
 | I-05 | Limitar intentos de acceso y cuentas demo | PENDIENTE_URL_ISSUE |
 | I-06 | Modificar stock solo mediante movimientos | PENDIENTE_URL_ISSUE |
 | I-07 | Asegurar transacciones y caja | PENDIENTE_URL_ISSUE |
