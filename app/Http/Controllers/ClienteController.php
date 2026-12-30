@@ -19,6 +19,7 @@ class ClienteController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:gestionar_clientes', only: ['index', 'create', 'store', 'edit', 'update', 'destroy', 'restore', 'forceDelete']),
+            new Middleware(\Spatie\Permission\Middleware\RoleMiddleware::class . ':administrador', only: ['forceDelete']),
         ];
     }
 
