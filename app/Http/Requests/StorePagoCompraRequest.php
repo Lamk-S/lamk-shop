@@ -19,6 +19,8 @@ class StorePagoCompraRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
+            // La cuenta viene en la URL; los formularios no la envían como campo.
+            'cuenta_por_pagar_id' => $this->route('cuenta_por_pagar')?->id,
             'metodo_pago' => $this->filled('metodo_pago')
                 ? strtoupper(trim((string) $this->input('metodo_pago')))
                 : null,
@@ -41,7 +43,7 @@ class StorePagoCompraRequest extends FormRequest
                     $query->whereIn('estado', [EstadoPago::PENDIENTE->value, EstadoPago::PARCIAL->value]);
                 }),
             ],
-            'metodo_pago' => ['required', Rule::enum(MetodoPago::class)],
+            'metodo_pago' => ['required', Rule::enum(MetodoPago::class)->except([MetodoPago::CREDITO, MetodoPago::MIXTO])],
             'monto' => ['required', 'numeric', 'min:0.01'],
             'referencia_operacion' => ['nullable', 'string', 'max:100'],
             'observacion' => ['nullable', 'string', 'max:255'],
