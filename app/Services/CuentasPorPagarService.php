@@ -106,6 +106,15 @@ class CuentasPorPagarService
         array $pago,
         ?User $user = null
     ): PagoCompra {
+        // Todo o nada: si tesorería rechaza el egreso, no queda ningún pago registrado.
+        return DB::transaction(fn () => $this->aplicarPago($cuenta, $pago, $user));
+    }
+
+    protected function aplicarPago(
+        CuentaPorPagar $cuenta,
+        array $pago,
+        ?User $user = null
+    ): PagoCompra {
         $cuenta = CuentaPorPagar::query()
             ->with('compra')
             ->whereKey($cuenta->id)
