@@ -36,16 +36,16 @@ Proceden de la revisión del código. La columna «Issue» remite al [roadmap](#
 
 | Área | Situación actual | Issue |
 |---|---|---|
-| Cuentas por pagar | No se puede pagar desde la interfaz | I-08 |
+
 | Empresa e IGV | La configuración no se puede guardar; la pantalla de venta calcula con IGV fijo de 18 % | I-09 |
-| Tesorería | Las cuentas inician en 0 y no hay depósitos: una compra con pago inmediato falla hasta que ingrese dinero | I-10 |
+| Tesorería | Las cuentas inician en 0 y no hay depósitos: no se puede pagar a un proveedor hasta que ingrese dinero por ventas o cierres de caja | I-10 |
 | Montos | El servidor acepta el precio y el descuento que envía el navegador; las compras no limitan el pago y admiten USD sin tipo de cambio | I-03 |
 | Comprobantes | Una factura se acepta en el servidor sin que el cliente tenga RUC | I-03 |
-| Permisos | Quien gestiona clientes o proveedores (incluidos vendedor y cajero con los clientes) también puede eliminarlos definitivamente | Sin issue |
+
 | Despliegue | La consulta de DNI/RUC lee `env()` desde el controlador y falla con `php artisan config:cache` | I-17 |
 | Acceso | No hay límite de intentos de inicio de sesión | I-05 |
 | Inventario | El stock se puede sobrescribir desde los formularios sin registro en kardex | I-06 |
-| Caja y pagos | El saldo inicial es libre; el pago a proveedor no es transaccional | I-07 |
+| Caja | El saldo inicial es libre | I-07 |
 | Consultas y vistas | Un arqueo exacto aparece como faltante; la búsqueda del kardex falla; el listado de ventas muestra siempre «Efectivo» | I-11 |
 | Catálogo | Eliminar un producto probablemente afecte las pantallas de venta y compra (inferido) | I-11 |
 | Auditoría y privacidad | Solo se auditan ventas y compras; las altas rápidas escriben datos personales en los logs | I-13 |
@@ -53,7 +53,7 @@ Proceden de la revisión del código. La columna «Issue» remite al [roadmap](#
 
 ## Funcionalidades
 
-El estado se desprende del código; las anulaciones, los permisos por rol y la protección web tienen además pruebas automatizadas. Las capturas se añadirán tras el rediseño.
+El estado se desprende del código; las anulaciones, el pago a proveedores, los permisos por rol y la protección web tienen además pruebas automatizadas. Las capturas se añadirán tras el rediseño.
 
 ### Punto de venta — parcial
 
@@ -91,13 +91,14 @@ El estado se desprende del código; las anulaciones, los permisos por rol y la p
 - Registro de compras con ingreso de stock, pagos y egreso de tesorería.
 - Anulación de compras: retira el stock y devuelve a tesorería lo pagado; se rechaza si la mercadería ya se vendió.
 - Cuentas de efectivo y banco con historial de movimientos.
-- Cuentas por pagar: se generan al comprar, pero **no se pueden saldar desde la interfaz**.
+- Cuentas por pagar: abonos parciales o totales, desde el listado o desde la compra. Los registra quien gestiona tesorería (el administrador) y requieren saldo suficiente.
 
 <!-- <img src="docs/images/compras-listado.png" alt="Listado de compras registradas con proveedor, total y estado de pago" width="420"> -->
 
 ### Administración — parcial
 
 - Usuarios, 4 roles y 23 permisos (spatie/laravel-permission); el menú muestra a cada rol solo lo que puede abrir.
+- Solo el administrador puede eliminar definitivamente clientes y proveedores (sin botón en la interfaz).
 - Auditoría de creación de ventas y compras.
 - Panel con indicadores; el umbral de stock bajo está fijado en 10.
 - Atajos F2 (nueva venta), F3 (kardex) y F4 (sesiones de caja), inactivos mientras el cursor está en un campo de texto.
@@ -370,12 +371,13 @@ Requiere `.env` con `APP_KEY` y la extensión `pdo_sqlite`. Las pruebas usan SQL
 | `tests/Feature/Services/VentaServiceIntegrationTest.php` | Una venta al contado: registro, stock, movimiento de caja y auditoría |
 | `tests/Feature/Anulacion/` | Anulación de ventas y compras: stock, dinero, turnos, permisos y doble anulación |
 | `tests/Feature/Permisos/PermisosPorRolTest.php` | Acciones protegidas, cierre de turnos y menú de cada rol |
+| `tests/Feature/CuentasPorPagar/PagoProveedorTest.php` | Pagos a proveedores, rechazos sin efectos parciales y eliminación definitiva |
 | `tests/Feature/Seguridad/SeguridadWebTest.php` | Clave del escáner, verificación TLS, validación del documento y avisos sin HTML |
 | `tests/Unit/Services/InventarioServiceUnitTest.php` | Rechazo por stock insuficiente y ausencia de error con stock suficiente |
 | `tests/Feature/ExampleTest.php` | La ruta `/` responde 200 |
 | `tests/Unit/ExampleTest.php` | Prueba de ejemplo de la plantilla |
 
-No hay pruebas específicas del registro de compras, el arqueo de caja, el pago a proveedores desde la interfaz, los depósitos de tesorería ni la concurrencia. SQLite no reproduce los bloqueos de MySQL. No hay informe de cobertura ni integración continua.
+No hay pruebas específicas del registro de compras, el arqueo de caja, los depósitos de tesorería ni la concurrencia. SQLite no reproduce los bloqueos de MySQL. No hay informe de cobertura ni integración continua.
 
 ## Roadmap
 
@@ -392,7 +394,7 @@ Orden de prioridad: primero corregir y probar lo existente. Los issues pendiente
 | I-06 | Modificar stock solo mediante movimientos | PENDIENTE_URL_ISSUE |
 | I-07 | Asegurar transacciones y caja | PENDIENTE_URL_ISSUE |
 | | **Etapa 2 · Núcleo funcional** | |
-| I-08 | Completar cuentas por pagar | PENDIENTE_URL_ISSUE |
+| I-08 | Completar cuentas por pagar | Corregido |
 | I-09 | Guardar datos de empresa y aplicar el IGV configurado | PENDIENTE_URL_ISSUE |
 | I-10 | Registrar depósitos y retiros de tesorería | PENDIENTE_URL_ISSUE |
 | I-11 | Corregir estados, arqueo, kardex, costos y catálogo | PENDIENTE_URL_ISSUE |
