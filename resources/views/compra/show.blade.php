@@ -7,8 +7,8 @@
     $estadoPago = $compra->estado_pago ?? ($compra->cuentaPorPagar?->estado ?? 'PENDIENTE');
     $saldoPendiente = (float) ($compra->saldo_pendiente ?? $compra->cuentaPorPagar?->saldo_pendiente ?? 0);
     $montoPagado = (float) ($compra->monto_pagado ?? $compra->cuentaPorPagar?->monto_pagado ?? 0);
-    $puedeRegistrarPago = auth()->user()->can('gestionar_tesoreria') && $compra->cuentaPorPagar && in_array($estadoPago, ['PENDIENTE', 'PARCIAL'], true);
     $etiquetaPago = $estadoPago instanceof \BackedEnum ? $estadoPago->value : $estadoPago;
+    $puedeRegistrarPago = auth()->user()->can('gestionar_tesoreria') && $compra->cuentaPorPagar && in_array($etiquetaPago, ['PENDIENTE', 'PARCIAL'], true);
     $anulada = $compra->estado_documento === \App\Enums\EstadoDocumentoCompra::ANULADA;
 @endphp
 
@@ -40,6 +40,10 @@
     </div>
 
     @include('layouts.partials.alert')
+
+    @if ($errors->any() && ! $errors->has('error'))
+        <div class="alert alert-danger">{{ $errors->first() }}</div>
+    @endif
 
     <div class="row g-4">
         <div class="col-xl-8">
