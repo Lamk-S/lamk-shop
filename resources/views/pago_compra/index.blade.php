@@ -9,6 +9,10 @@
 
     @include('layouts.partials.alert')
 
+    @if ($errors->any() && ! $errors->has('error'))
+        <div class="alert alert-danger">{{ $errors->first() }}</div>
+    @endif
+
     <div class="card border-0 shadow-sm rounded-4 mb-4">
         <div class="card-body p-4 bg-light bg-opacity-50">
             <form method="GET" action="{{ route('cuentas-por-pagar.index') }}" class="row g-3 align-items-end">
@@ -93,6 +97,7 @@
                                 </td>
                                 <td class="text-center">
                                     @php
+                                        $estado = $cuenta->estado?->value;
                                         $badges = [
                                             'PAGADA' => 'bg-success',
                                             'PARCIAL' => 'bg-warning text-dark',
@@ -100,15 +105,15 @@
                                             'ANULADA' => 'bg-secondary'
                                         ];
                                     @endphp
-                                    <span class="badge {{ $badges[$cuenta->estado] ?? 'bg-light text-dark' }} px-3 py-2 rounded-pill shadow-sm">
-                                        {{ $cuenta->estado }}
+                                    <span class="badge {{ $badges[$estado] ?? 'bg-light text-dark' }} px-3 py-2 rounded-pill shadow-sm">
+                                        {{ $estado }}
                                     </span>
                                 </td>
                                 <td class="text-center font-monospace small">
                                     {{ $cuenta->fecha_vencimiento?->format('d/m/Y') ?? '—' }}
                                 </td>
                                 <td class="text-center pe-4">
-                                    @if (in_array($cuenta->estado, ['PENDIENTE', 'PARCIAL'], true))
+                                    @if (in_array($estado, ['PENDIENTE', 'PARCIAL'], true))
                                         <button type="button" 
                                                 class="btn btn-sm btn-dark shadow-sm rounded-pill px-3"
                                                 data-bs-toggle="modal"
