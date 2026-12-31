@@ -2,19 +2,43 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreMovimientoTesoreriaRequest;
 use App\Models\MovimientoTesoreria;
 use App\Models\Tesoreria;
+use App\Services\TesoreriaService;
+use DomainException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use RuntimeException;
 
 class TesoreriaController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:gestionar_tesoreria', only: ['index']),
+            new Middleware('permission:gestionar_tesoreria', only: ['index', 'store']),
         ];
+    }
+
+    public function store(StoreMovimientoTesoreriaRequest $request, TesoreriaService $tesoreriaService)
+    {
+        try {
+            $tesoreriaService->registrarMovimientoManual($request->validated(), $request->user());
+        } catch (DomainException $e) {
+            // Envío repetido: se vuelve sin los datos para que no pueda registrarse otra vez.
+            return redirect()->route('tesorerias.index')->with('error', $e->getMessage());
+        } catch (QueryException $e) {
+            // QueryException hereda de RuntimeException: su mensaje no debe llegar a la pantalla.
+            throw $e;
+        } catch (RuntimeException $e) {
+            return back()->withInput($request->except('token'))->with('error', $e->getMessage());
+        }
+
+        return redirect()
+            ->route('tesorerias.index')
+            ->with('success', 'Movimiento de tesorería registrado.');
     }
 
     public function index(Request $request)

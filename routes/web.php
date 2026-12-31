@@ -125,6 +125,7 @@ Route::middleware('auth')->group(function () {
     Route::get('sesiones-caja/{sesion_caja}/ticket', [SesionCajaController::class, 'ticket'])->name('sesiones-caja.ticket');
     Route::resource('movimientos-caja', MovimientoCajaController::class)->only(['index', 'create', 'store']);
     Route::resource('tesorerias', TesoreriaController::class)->only(['index']);
+    Route::post('tesorerias/movimientos', [TesoreriaController::class, 'store'])->name('tesorerias.movimientos.store');
 
     // MÓDULO: Directorio (Clientes y Proveedores)
     Route::resource('clientes', ClienteController::class)->except(['show']);
