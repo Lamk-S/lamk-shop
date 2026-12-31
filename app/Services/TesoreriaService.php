@@ -12,6 +12,7 @@ use App\Models\SesionCaja;
 use App\Models\Tesoreria;
 use App\Models\User;
 use App\Models\Venta;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -225,5 +226,37 @@ class TesoreriaService
             'monto' => (float) $movimiento->monto,
             'numero_operacion' => $movimiento->numero_operacion,
         ]);
+    }
+
+    /**
+     * Depósito o retiro que registra a mano quien administra la tesorería.
+     */
+    public function registrarMovimientoManual(array $data, User $user): MovimientoTesoreria
+    {
+        return DB::transaction(function () use ($data, $user) {
+            // El bloqueo de la cuenta pone en fila dos envíos simultáneos del mismo formulario.
+            $tesoreria = Tesoreria::query()->whereKey($data['tesoreria_id'])->lockForUpdate()->firstOrFail();
+            $referencia = 'MANUAL:' . $data['token'];
+
+            if (MovimientoTesoreria::where('referencia', $referencia)->exists()) {
+                throw new DomainException('Ese movimiento ya estaba registrado. Revise el historial.');
+            }
+
+            $tipo = TipoMovimiento::from($data['tipo']);
+
+            return $this->registrarMovimiento([
+                'tesoreria_id' => $tesoreria->id,
+                'user_id' => $user->id,
+                'tipo' => $tipo,
+                'medio' => $tesoreria->getRawOriginal('tipo_cuenta'),
+                'origen' => $tipo === TipoMovimiento::INGRESO
+                    ? OrigenMovimientoTesoreria::DEPOSITO
+                    : OrigenMovimientoTesoreria::RETIRO,
+                'descripcion' => $data['descripcion'],
+                'monto' => $data['monto'],
+                'numero_operacion' => $data['numero_operacion'] ?? null,
+                'referencia' => $referencia,
+            ]);
+        });
     }
 }
