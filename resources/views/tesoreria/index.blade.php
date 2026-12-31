@@ -4,13 +4,22 @@
 @section('content')
 <div class="container-fluid px-3 px-md-4 py-4">
     <!-- Encabezado -->
-    <div class="mb-4">
-        <h2 class="fw-bold text-dark mb-0 fs-3">Gestión de Tesorería</h2>
-        <ol class="breadcrumb mb-0 mt-1 fs-7">
-            <li class="breadcrumb-item"><a href="{{ route('panel') }}" class="text-decoration-none text-muted">Inicio</a></li>
-            <li class="breadcrumb-item active fw-medium text-dark">Cuentas y Flujos Macro</li>
-        </ol>
+    <div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="fw-bold text-dark mb-0 fs-3">Gestión de Tesorería</h2>
+            <ol class="breadcrumb mb-0 mt-1 fs-7">
+                <li class="breadcrumb-item"><a href="{{ route('panel') }}" class="text-decoration-none text-muted">Inicio</a></li>
+                <li class="breadcrumb-item active fw-medium text-dark">Cuentas y Flujos Macro</li>
+            </ol>
+        </div>
+        <button type="button" class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#modalMovimiento">
+            <i class="fas fa-plus me-2"></i>Nuevo movimiento
+        </button>
     </div>
+
+    @if (session('error') && old('tipo') === null)
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
 
     <!-- Panel de Indicadores -->
     <div class="row g-3 mb-4">
@@ -206,11 +215,79 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="modalMovimiento" tabindex="-1" aria-labelledby="tituloMovimiento" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="{{ route('tesorerias.movimientos.store') }}" class="modal-content" id="form-movimiento">
+            @csrf
+            <input type="hidden" name="token" value="{{ \Illuminate\Support\Str::uuid() }}">
+
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="tituloMovimiento">Nuevo movimiento</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body">
+                @if (old('tipo') !== null && ($errors->any() || session('error')))
+                    <div class="alert alert-danger">{{ $errors->first() ?: session('error') }}</div>
+                @endif
+
+                <div class="btn-group w-100 mb-3" role="group" aria-label="Tipo de movimiento">
+                    <input type="radio" class="btn-check" name="tipo" id="tipo-ingreso" value="INGRESO" @checked(old('tipo', 'INGRESO') === 'INGRESO')>
+                    <label class="btn btn-outline-success" for="tipo-ingreso">Depósito (entra dinero)</label>
+                    <input type="radio" class="btn-check" name="tipo" id="tipo-egreso" value="EGRESO" @checked(old('tipo') === 'EGRESO')>
+                    <label class="btn btn-outline-danger" for="tipo-egreso">Retiro (sale dinero)</label>
+                </div>
+
+                <div class="mb-3">
+                    <label for="mov-cuenta" class="form-label">Cuenta</label>
+                    <select name="tesoreria_id" id="mov-cuenta" class="form-select" required>
+                        @foreach ($tesorerias->filter(fn ($t) => $t->estado && ! $t->trashed()) as $t)
+                            <option value="{{ $t->id }}" @selected(old('tesoreria_id') == $t->id)>
+                                {{ $t->nombre }} — S/ {{ number_format((float) $t->saldo_actual, 2) }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label for="mov-monto" class="form-label">Monto (S/)</label>
+                    <input type="number" name="monto" id="mov-monto" class="form-control" step="0.01" min="0.01" inputmode="decimal" value="{{ old('monto') }}" required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="mov-motivo" class="form-label">Motivo</label>
+                    <input type="text" name="descripcion" id="mov-motivo" class="form-control" maxlength="255" value="{{ old('descripcion') }}" placeholder="Ej.: aporte de capital, depósito al banco" required>
+                </div>
+
+                <div>
+                    <label for="mov-operacion" class="form-label">N.º de operación <span class="text-muted">(opcional)</span></label>
+                    <input type="text" name="numero_operacion" id="mov-operacion" class="form-control" maxlength="100" value="{{ old('numero_operacion') }}">
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Registrar</button>
+            </div>
+        </form>
+    </div>
+</div>
 @endsection
 
 @push('js')
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        const formMovimiento = document.getElementById('form-movimiento');
+        formMovimiento.addEventListener('submit', () => {
+            formMovimiento.querySelector('[type="submit"]').disabled = true;
+        });
+
+        // Si el envío fue rechazado, se reabre el formulario con lo que se había escrito.
+        if ({{ Js::from(old('tipo') !== null) }}) {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMovimiento')).show();
+        }
+
         const form = document.getElementById('filtro-form');
         form.querySelectorAll('select').forEach(element => {
             if(element.name !== 'per_page') {
