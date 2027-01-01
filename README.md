@@ -38,8 +38,6 @@ Proceden de la revisión del código. La columna «Issue» remite al [roadmap](#
 |---|---|---|
 | Empresa e IGV | La configuración no se puede guardar; la pantalla de venta calcula con IGV fijo de 18 % | I-09 |
 | Tesorería | Un depósito o retiro mal registrado no se anula: se corrige con el movimiento contrario | Sin issue |
-| Montos | El servidor acepta el precio y el descuento que envía el navegador; las compras no limitan el pago y admiten USD sin tipo de cambio | I-03 |
-| Comprobantes | Una factura se acepta en el servidor sin que el cliente tenga RUC | I-03 |
 | Despliegue | La consulta de DNI/RUC lee `env()` desde el controlador y falla con `php artisan config:cache` | I-17 |
 | Acceso | No hay límite de intentos de inicio de sesión | I-05 |
 | Inventario | El stock se puede sobrescribir desde los formularios sin registro en kardex | I-06 |
@@ -51,7 +49,7 @@ Proceden de la revisión del código. La columna «Issue» remite al [roadmap](#
 
 ## Funcionalidades
 
-El estado se desprende del código; las anulaciones, el pago a proveedores, los depósitos y retiros, los permisos por rol y la protección web tienen además pruebas automatizadas. Las capturas se añadirán tras el rediseño.
+El estado se desprende del código; las anulaciones, el pago a proveedores, los depósitos y retiros, la validación de montos, los permisos por rol y la protección web tienen además pruebas automatizadas. Las capturas se añadirán tras el rediseño.
 
 ### Punto de venta — parcial
 
@@ -59,6 +57,8 @@ El estado se desprende del código; las anulaciones, el pago a proveedores, los 
 - Pagos en efectivo, tarjeta, transferencia, Yape o Plin, combinables. Se registran como método de pago; no hay integración con esos servicios.
 - Vuelto cuando hay un único pago en efectivo.
 - Validación de stock en el servidor para evitar sobreventa.
+- El servidor compara el precio con el catálogo y limita el descuento por línea: 10 % para vendedor y cajero; el administrador, hasta el importe de la línea.
+- La factura exige un cliente con RUC. Se opera solo en soles (PEN).
 - Alta rápida de clientes y consulta opcional de DNI/RUC mediante ApiPeru.
 - Ticket imprimible de 80 mm con correlativo por serie.
 - Anulación con motivo obligatorio: repone stock y devuelve el dinero. Con el turno abierto solo anulan su dueño o el administrador; con el turno cerrado, el efectivo sale de tesorería.
@@ -86,7 +86,7 @@ El estado se desprende del código; las anulaciones, el pago a proveedores, los 
 
 ### Compras, proveedores y tesorería — parcial
 
-- Registro de compras con ingreso de stock, pagos y egreso de tesorería.
+- Registro de compras con ingreso de stock, pagos y egreso de tesorería. Los pagos no pueden superar el total.
 - Anulación de compras: retira el stock y devuelve a tesorería lo pagado; se rechaza si la mercadería ya se vendió.
 - Cuentas de efectivo y banco con historial de movimientos.
 - Depósitos y retiros manuales con motivo y número de operación opcional. Los registra el administrador; no se puede retirar más del saldo ni registrar dos veces el mismo envío.
@@ -372,12 +372,13 @@ Requiere `.env` con `APP_KEY` y la extensión `pdo_sqlite`. Las pruebas usan SQL
 | `tests/Feature/Permisos/PermisosPorRolTest.php` | Acciones protegidas, cierre de turnos y menú de cada rol |
 | `tests/Feature/CuentasPorPagar/PagoProveedorTest.php` | Pagos a proveedores, rechazos sin efectos parciales y eliminación definitiva |
 | `tests/Feature/Tesoreria/MovimientoManualTest.php` | Depósitos y retiros: saldo, historial, validación, permisos y envíos repetidos |
+| `tests/Feature/Montos/MontosServidorTest.php` | Precio, descuento, pagos de compra, moneda y factura con RUC |
 | `tests/Feature/Seguridad/SeguridadWebTest.php` | Clave del escáner, verificación TLS, validación del documento y avisos sin HTML |
 | `tests/Unit/Services/InventarioServiceUnitTest.php` | Rechazo por stock insuficiente y ausencia de error con stock suficiente |
 | `tests/Feature/ExampleTest.php` | La ruta `/` responde 200 |
 | `tests/Unit/ExampleTest.php` | Prueba de ejemplo de la plantilla |
 
-No hay pruebas específicas del registro de compras, el arqueo de caja ni la concurrencia. SQLite no reproduce los bloqueos de MySQL. No hay informe de cobertura ni integración continua.
+No hay pruebas específicas del ingreso de stock por compras, el arqueo de caja ni la concurrencia. SQLite no reproduce los bloqueos de MySQL. No hay informe de cobertura ni integración continua.
 
 ## Roadmap
 
@@ -388,7 +389,7 @@ Orden de prioridad: primero corregir y probar lo existente. Los issues pendiente
 | | **Etapa 1 · Correcciones críticas** | |
 | I-01 | Exigir permisos en todas las acciones | Corregido |
 | I-02 | Reparar anulaciones de venta y compra | Corregido |
-| I-03 | Calcular y validar montos en el servidor y retirar la moneda USD | PENDIENTE_URL_ISSUE |
+| I-03 | Calcular y validar montos en el servidor y retirar la moneda USD | Corregido |
 | I-04 | Proteger escáner, salida HTML y consulta ApiPeru | Corregido |
 | I-05 | Limitar intentos de acceso y cuentas demo | PENDIENTE_URL_ISSUE |
 | I-06 | Modificar stock solo mediante movimientos | PENDIENTE_URL_ISSUE |
