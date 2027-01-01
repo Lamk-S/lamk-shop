@@ -54,7 +54,6 @@
                 <label for="moneda" class="form-label fw-medium text-secondary small">Moneda</label>
                 <select name="moneda" id="moneda" class="form-select">
                     <option value="PEN" @selected($defaultMoneda === 'PEN')>Soles (PEN)</option>
-                    <option value="USD" @selected($defaultMoneda === 'USD')>Dólares (USD)</option>
                 </select>
                 @error('moneda') <small class="text-danger">{{ $message }}</small> @enderror
             </div>

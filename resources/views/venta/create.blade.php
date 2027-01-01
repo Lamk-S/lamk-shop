@@ -133,6 +133,7 @@
 @push('js')
     <script>
         const variantData = @json($variantData, JSON_UNESCAPED_UNICODE);
+        const DESCUENTO_MAXIMO = {{ Js::from(\App\Http\Requests\StoreVentaRequest::limiteDescuento(auth()->user())) }};
         const oldDetails = @json(old('detalles', []), JSON_UNESCAPED_UNICODE);
 
         let lineItems = [];
@@ -145,7 +146,7 @@
                     return {
                         producto_variante_id: variantId,
                         cantidad: Number(detail.cantidad ?? 1),
-                        precio_unitario: Number(detail.precio_unitario ?? meta.precio_venta ?? 0),
+                        precio_unitario: Number(meta.precio_venta ?? detail.precio_unitario ?? 0),
                         descuento: Number(detail.descuento ?? 0),
                         producto: meta.producto ?? 'Producto',
                         codigo_variante: meta.codigo_variante ?? '',
@@ -468,6 +469,13 @@
                 if (descuento < 0) { showToast('Descuento inválido', 'error'); return; }
 
                 const existingIndex = lineItems.findIndex(item => Number(item.producto_variante_id) === idVariante);
+
+                const previo = existingIndex !== -1 ? lineItems[existingIndex] : { cantidad: 0, descuento: 0 };
+                const descuentoMaximo = round((Number(previo.cantidad) + cantidad) * precioUnitario * DESCUENTO_MAXIMO);
+                if (round(Number(previo.descuento) + descuento) > descuentoMaximo) {
+                    showToast('Descuento máximo para esta línea: S/ ' + descuentoMaximo.toFixed(2), 'error');
+                    return;
+                }
 
                 if (existingIndex !== -1) {
                     const current = lineItems[existingIndex];
