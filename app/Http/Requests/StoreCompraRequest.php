@@ -4,6 +4,8 @@ namespace App\Http\Requests;
 
 use App\Enums\MetodoPago;
 use App\Enums\TipoPersona;
+use App\Models\EmpresaConfiguracion;
+use App\Models\ProductoVariante;
 use App\Models\Proveedor;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -50,24 +52,61 @@ class StoreCompraRequest extends FormRequest
             'fecha_emision' => ['nullable', 'date'],
             'fecha_vencimiento' => ['nullable', 'date', 'after_or_equal:fecha_emision'],
             'metodo_pago' => ['required', Rule::enum(MetodoPago::class)],
-            'moneda' => ['nullable', 'string', 'max:10'],
+            'moneda' => ['nullable', Rule::in(['PEN'])],
             'observacion' => ['nullable', 'string', 'max:1000'],
 
             'actualizar_precio_venta' => ['nullable', 'boolean'],
             'precio_venta' => ['nullable', 'numeric', 'min:0'],
 
             'pagos' => ['nullable', 'array'],
-            'pagos.*.metodo_pago' => ['required_with:pagos', Rule::enum(MetodoPago::class)],
-            'pagos.*.monto' => ['required_with:pagos', 'numeric', 'min:0.01'],
+            'pagos.*.metodo_pago' => ['required_with:pagos', Rule::enum(MetodoPago::class)->except([MetodoPago::CREDITO, MetodoPago::MIXTO])],
+            'pagos.*.monto' => ['required_with:pagos', 'numeric', 'decimal:0,2', 'min:0.01'],
             'pagos.*.referencia_operacion' => ['nullable', 'string', 'max:100'],
             'pagos.*.observacion' => ['nullable', 'string', 'max:255'],
 
             'detalles' => ['required', 'array', 'min:1'],
             'detalles.*.producto_variante_id' => ['required', 'integer', Rule::exists('producto_variantes', 'id')],
             'detalles.*.cantidad' => ['required', 'integer', 'min:1'],
-            'detalles.*.costo_unitario' => ['required', 'numeric', 'min:0'],
-            'detalles.*.descuento' => ['nullable', 'numeric', 'min:0'],
+            'detalles.*.costo_unitario' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+            'detalles.*.descuento' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
         ];
+    }
+
+    /**
+     * Calcula el total igual que CompraService para que no se pague de más.
+     */
+    private function validarImportes(Validator $validator, float $totalPagos): void
+    {
+        if ($validator->errors()->has('detalles.*')) {
+            return;
+        }
+
+        $detalles = (array) $this->input('detalles', []);
+        $variantes = ProductoVariante::with('producto')
+            ->whereIn('id', array_column($detalles, 'producto_variante_id'))
+            ->get()
+            ->keyBy('id');
+        $igv = (float) (EmpresaConfiguracion::query()->first()?->igv_porcentaje ?? 18.00);
+        $total = 0.0;
+
+        foreach ($detalles as $index => $detalle) {
+            $importe = round((int) ($detalle['cantidad'] ?? 0) * (float) ($detalle['costo_unitario'] ?? 0), 2);
+            $descuento = round((float) ($detalle['descuento'] ?? 0), 2);
+
+            if ($descuento > $importe) {
+                $validator->errors()->add("detalles.$index.descuento", 'El descuento no puede superar el importe de la línea.');
+
+                return;
+            }
+
+            $base = round($importe - $descuento, 2);
+            $afecto = $variantes->get((int) ($detalle['producto_variante_id'] ?? 0))?->producto?->afecto_igv;
+            $total += round($base + ($afecto ? round($base * $igv / 100, 2) : 0), 2);
+        }
+
+        if (round($totalPagos, 2) > round($total, 2)) {
+            $validator->errors()->add('pagos', 'Los pagos superan el total de la compra (S/ ' . number_format($total, 2) . ').');
+        }
     }
 
     public function withValidator(Validator $validator): void
@@ -91,7 +130,10 @@ class StoreCompraRequest extends FormRequest
                     $validator->errors()->add('proveedor_id', 'El proveedor debe estar correctamente identificado.');
                 }
 
-                if ($proveedor->persona?->tipo_persona === TipoPersona::JURIDICA->value && $proveedor->persona?->documento?->codigo !== 'RUC') {
+                $tipoPersona = $proveedor->persona?->tipo_persona;
+                $tipoPersona = $tipoPersona instanceof \BackedEnum ? $tipoPersona->value : $tipoPersona;
+
+                if ($tipoPersona === TipoPersona::JURIDICA->value && $proveedor->persona?->documento?->codigo !== 'RUC') {
                     $validator->errors()->add('proveedor_id', 'El proveedor jurídico debe tener RUC.');
                 }
             }
@@ -122,6 +164,8 @@ class StoreCompraRequest extends FormRequest
                     $validator->errors()->add("detalles.$index.descuento", 'El descuento no puede ser negativo.');
                 }
             }
+
+            $this->validarImportes($validator, (float) $pagos->sum(fn ($row) => (float) $row['monto']));
         });
     }
 }
