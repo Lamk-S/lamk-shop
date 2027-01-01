@@ -396,10 +396,13 @@
         const subtotalBruto = lineItems.reduce((acc, item) => acc + (Number(item.cantidad) * Number(item.costo_unitario)), 0);
         const descuentoTotal = lineItems.reduce((acc, item) => acc + Number(item.descuento), 0);
         const baseImponible = Math.max(0, subtotalBruto - descuentoTotal);
-        const igv = lineItems.reduce((acc, item) => {
-            const base = Math.max(0, (Number(item.cantidad) * Number(item.costo_unitario)) - Number(item.descuento));
-            return acc + (item.afecto_igv ? (base * IGV_PORCENTAJE) : 0);
+        // Se redondea línea por línea, igual que el servidor, para que los totales coincidan.
+        const centimos = (n) => Math.round(Number(n) * 100);
+        const igvCentimos = lineItems.reduce((acc, item) => {
+            const base = Math.max(0, Number(item.cantidad) * centimos(item.costo_unitario) - centimos(item.descuento));
+            return acc + (item.afecto_igv ? Math.round(base * IGV_PORCENTAJE + 1e-9) : 0);
         }, 0);
+        const igv = igvCentimos / 100;
         const total = round(baseImponible + igv);
         $('#subtotal_bruto').text(subtotalBruto.toFixed(2));
         $('#descuento_total').text(descuentoTotal.toFixed(2));

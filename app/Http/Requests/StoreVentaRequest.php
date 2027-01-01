@@ -7,12 +7,22 @@ use App\Enums\TipoComprobante;
 use App\Models\Cliente;
 use App\Models\Comprobante;
 use App\Models\ProductoVariante;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreVentaRequest extends FormRequest
 {
+    /** Descuento máximo por línea de quien no es administrador. */
+    public const DESCUENTO_MAXIMO = 0.10;
+
+    /** Parte del importe de una línea que este usuario puede descontar (1 = toda). */
+    public static function limiteDescuento(?User $user): float
+    {
+        return $user?->hasRole('administrador') ? 1 : self::DESCUENTO_MAXIMO;
+    }
+
     public function authorize(): bool
     {
         return $this->user()?->can('registrar_ventas') ?? false;
@@ -49,7 +59,7 @@ class StoreVentaRequest extends FormRequest
             'comprobante_id' => ['nullable', 'integer', Rule::exists('comprobantes', 'id')],
             'fecha_emision' => ['nullable', 'date'],
             'observacion' => ['nullable', 'string', 'max:1000'],
-            'moneda' => ['nullable', 'string', 'max:10'],
+            'moneda' => ['nullable', Rule::in(['PEN'])],
 
             'detalles' => ['required', 'array', 'min:1'],
             'detalles.*.producto_variante_id' => [
@@ -60,12 +70,12 @@ class StoreVentaRequest extends FormRequest
                 }),
             ],
             'detalles.*.cantidad' => ['required', 'integer', 'min:1'],
-            'detalles.*.precio_unitario' => ['required', 'numeric', 'min:0'],
-            'detalles.*.descuento' => ['nullable', 'numeric', 'min:0'],
+            'detalles.*.precio_unitario' => ['required', 'numeric', 'decimal:0,2', 'min:0'],
+            'detalles.*.descuento' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
 
             'metodo_pago' => [
                 'required',
-                Rule::enum(MetodoPago::class),
+                Rule::enum(MetodoPago::class)->except([MetodoPago::CREDITO]),
             ],
             'monto_recibido' => ['nullable', 'numeric', 'min:0'],
             'referencia_operacion' => ['nullable', 'string', 'max:100'],
@@ -73,7 +83,7 @@ class StoreVentaRequest extends FormRequest
             'pagos' => ['nullable', 'array'],
             'pagos.*.metodo_pago' => [
                 'required_with:pagos',
-                Rule::enum(MetodoPago::class),
+                Rule::enum(MetodoPago::class)->except([MetodoPago::CREDITO, MetodoPago::MIXTO]),
             ],
             'pagos.*.monto' => ['required_with:pagos', 'numeric', 'min:0.01'],
             'pagos.*.referencia_operacion' => ['nullable', 'string', 'max:100'],
@@ -131,6 +141,34 @@ class StoreVentaRequest extends FormRequest
                 }
 
                 $cantidadPorVariante[$variantId] = ($cantidadPorVariante[$variantId] ?? 0) + $cantidad;
+
+                // El precio sale del catálogo: el que envía el navegador solo se compara.
+                $nombre = $variante->producto?->nombre ?? 'Producto';
+                $precioCatalogo = round((float) ($variante->producto?->precio_venta ?? 0), 2);
+
+                if ($precioCatalogo <= 0) {
+                    $validator->errors()->add("detalles.$index.precio_unitario", "{$nombre} no tiene precio de venta.");
+                    continue;
+                }
+
+                if (round($precio, 2) !== $precioCatalogo) {
+                    $validator->errors()->add(
+                        "detalles.$index.precio_unitario",
+                        "El precio de {$nombre} es S/ " . number_format($precioCatalogo, 2) . '. Revisa el total antes de cobrar.'
+                    );
+                    continue;
+                }
+
+                $descuento = round((float) ($row['descuento'] ?? 0), 2);
+                $importe = round($cantidad * $precioCatalogo, 2);
+                $maximo = round($importe * self::limiteDescuento($this->user()), 2);
+
+                if ($descuento > $maximo) {
+                    $validator->errors()->add(
+                        "detalles.$index.descuento",
+                        "El descuento máximo en {$nombre} es S/ " . number_format($maximo, 2) . '.'
+                    );
+                }
             }
 
             foreach ($cantidadPorVariante as $variantId => $totalCantidad) {
@@ -157,12 +195,15 @@ class StoreVentaRequest extends FormRequest
 
             if ($comprobanteId) {
                 $comprobante = Comprobante::find($comprobanteId);
+                // El modelo devuelve un enum: comparado directamente con un texto nunca coincidía.
+                $tipo = $comprobante?->tipo_comprobante;
+                $tipo = $tipo instanceof \BackedEnum ? $tipo->value : $tipo;
 
-                if ($comprobante?->tipo_comprobante === TipoComprobante::FACTURA->value && ! $clienteId) {
+                if ($tipo === TipoComprobante::FACTURA->value && ! $clienteId) {
                     $validator->errors()->add('cliente_id', 'La factura requiere un cliente identificado.');
                 }
 
-                if ($comprobante?->tipo_comprobante === TipoComprobante::FACTURA->value && $clienteId) {
+                if ($tipo === TipoComprobante::FACTURA->value && $clienteId) {
                     $cliente = Cliente::with('persona.documento')->find($clienteId);
 
                     if (! $cliente || ! $cliente->persona?->documento || $cliente->persona->documento->codigo !== 'RUC') {
