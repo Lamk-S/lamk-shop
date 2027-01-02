@@ -39,7 +39,6 @@ Proceden de la revisión del código. La columna «Issue» remite al [roadmap](#
 | Empresa e IGV | La configuración no se puede guardar; la pantalla de venta calcula con IGV fijo de 18 % | I-09 |
 | Tesorería | Un depósito o retiro mal registrado no se anula: se corrige con el movimiento contrario | Sin issue |
 | Despliegue | La consulta de DNI/RUC lee `env()` desde el controlador y falla con `php artisan config:cache` | I-17 |
-| Acceso | No hay límite de intentos de inicio de sesión | I-05 |
 | Inventario | El stock se puede sobrescribir desde los formularios sin registro en kardex | I-06 |
 | Caja | El saldo inicial es libre | I-07 |
 | Consultas y vistas | Un arqueo exacto aparece como faltante; la búsqueda del kardex falla; el listado de ventas muestra siempre «Efectivo» | I-11 |
@@ -49,7 +48,7 @@ Proceden de la revisión del código. La columna «Issue» remite al [roadmap](#
 
 ## Funcionalidades
 
-El estado se desprende del código; las anulaciones, el pago a proveedores, los depósitos y retiros, la validación de montos, los permisos por rol y la protección web tienen además pruebas automatizadas. Las capturas se añadirán tras el rediseño.
+El estado se desprende del código; las anulaciones, el pago a proveedores, los depósitos y retiros, la validación de montos, los permisos por rol, el límite de intentos de acceso y la protección web tienen además pruebas automatizadas. Las capturas se añadirán tras el rediseño.
 
 ### Punto de venta — parcial
 
@@ -99,6 +98,7 @@ El estado se desprende del código; las anulaciones, el pago a proveedores, los 
 - Usuarios, 4 roles y 23 permisos (spatie/laravel-permission); el menú muestra a cada rol solo lo que puede abrir.
 - Solo el administrador puede eliminar definitivamente clientes y proveedores (sin botón en la interfaz).
 - Auditoría de creación de ventas y compras.
+- Límite de intentos de acceso: 5 fallos con el mismo correo desde una IP, o 20 desde una IP, la bloquean durante un minuto.
 - Panel con indicadores; el umbral de stock bajo está fijado en 10.
 - Atajos F2 (nueva venta), F3 (kardex) y F4 (sesiones de caja), inactivos mientras el cursor está en un campo de texto.
 
@@ -214,7 +214,7 @@ También existen `users`, las tablas de roles y permisos, `comprobantes`, `empre
 
 | Principio | Aplicación verificable | Evidencia | Límite o compromiso |
 |---|---|---|---|
-| Seguridad desde el inicio | CSRF, contraseñas con hash, regeneración de sesión, permisos, clave para el escáner y verificación TLS | `LoginController`, `routes/web.php`, `VerificarTokenEscaner` | Sin límite de intentos de acceso; canal de difusión público |
+| Seguridad desde el inicio | CSRF, contraseñas con hash, regeneración de sesión, permisos, límite de intentos de acceso, clave para el escáner y verificación TLS | `LoginController`, `routes/web.php`, `VerificarTokenEscaner` | Canal de difusión público; tras un proxy sin configurar, todos los equipos comparten el límite por IP |
 | Integridad de datos | Claves foráneas, restricciones únicas y bloqueos | `database/migrations`, `app/Services` | El stock editable rompe la trazabilidad |
 | Privacidad | Escape de salida por defecto en Blade | `resources/views` | Datos personales en logs y nombres enviados a ui-avatars |
 | Enfoque en el usuario | Escáner, pagos combinados, atajos e interfaz en español | `resources/views/venta`, `resources/js` | Accesibilidad y uso en tableta sin verificar |
@@ -346,7 +346,7 @@ Para usar otros equipos de la red local:
 
 ### Credenciales demo
 
-**Solo para entorno local.** Las crea `UserSeeder`, que no comprueba el entorno: no ejecute estos seeders en un servidor accesible.
+**Solo para entorno local.** `UserSeeder` las crea únicamente cuando `APP_ENV` es `local` o `testing`.
 
 | Rol | Correo | Contraseña |
 |---|---|---|
@@ -355,7 +355,17 @@ Para usar otros equipos de la red local:
 | Cajero | `cajero@lamksports.test` | `password` |
 | Encargado de almacén | `almacen@lamksports.test` | `password` |
 
-Los seeders cargan además datos ficticios de la empresa, 50 productos con sus variantes, 4 categorías, 10 marcas, tallas, 2 proveedores, 2 cajas, 2 cuentas de tesorería y las series `T001`, `B001`, `F001` y `C001`.
+**Otros entornos:** no se crean cuentas demo. Para crear el primer administrador, complete estas variables en `.env` antes de ejecutar los seeders:
+
+```env
+ADMIN_NAME=
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+```
+
+La contraseña necesita 12 caracteres o más. Si la cuenta ya existe, no se modifica. Borre `ADMIN_PASSWORD` después de crearla. En un servidor donde ya se crearon las cuentas demo, cambie sus contraseñas o desactívelas: esta comprobación no las elimina.
+
+En cualquier entorno, los seeders cargan además datos ficticios de la empresa, 50 productos con sus variantes, 4 categorías, 10 marcas, tallas, 2 proveedores, 2 cajas, 2 cuentas de tesorería y las series `T001`, `B001`, `F001` y `C001`.
 
 ## Pruebas y cómo ejecutarlas
 
@@ -373,6 +383,7 @@ Requiere `.env` con `APP_KEY` y la extensión `pdo_sqlite`. Las pruebas usan SQL
 | `tests/Feature/CuentasPorPagar/PagoProveedorTest.php` | Pagos a proveedores, rechazos sin efectos parciales y eliminación definitiva |
 | `tests/Feature/Tesoreria/MovimientoManualTest.php` | Depósitos y retiros: saldo, historial, validación, permisos y envíos repetidos |
 | `tests/Feature/Montos/MontosServidorTest.php` | Precio, descuento, pagos de compra, moneda y factura con RUC |
+| `tests/Feature/Acceso/AccesoTest.php` | Límite de intentos de acceso y creación de cuentas según el entorno |
 | `tests/Feature/Seguridad/SeguridadWebTest.php` | Clave del escáner, verificación TLS, validación del documento y avisos sin HTML |
 | `tests/Unit/Services/InventarioServiceUnitTest.php` | Rechazo por stock insuficiente y ausencia de error con stock suficiente |
 | `tests/Feature/ExampleTest.php` | La ruta `/` responde 200 |
@@ -391,7 +402,7 @@ Orden de prioridad: primero corregir y probar lo existente. Los issues pendiente
 | I-02 | Reparar anulaciones de venta y compra | Corregido |
 | I-03 | Calcular y validar montos en el servidor y retirar la moneda USD | Corregido |
 | I-04 | Proteger escáner, salida HTML y consulta ApiPeru | Corregido |
-| I-05 | Limitar intentos de acceso y cuentas demo | PENDIENTE_URL_ISSUE |
+| I-05 | Limitar intentos de acceso y cuentas demo | Corregido |
 | I-06 | Modificar stock solo mediante movimientos | PENDIENTE_URL_ISSUE |
 | I-07 | Asegurar transacciones y caja | PENDIENTE_URL_ISSUE |
 | | **Etapa 2 · Núcleo funcional** | |
